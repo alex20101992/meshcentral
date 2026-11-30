@@ -7,7 +7,7 @@ Colecție de scripturi PowerShell pentru administrarea, diagnosticarea, mentenan
 Fiecare script poate fi pornit cu o singură comandă, care conține URL-ul complet al fișierului PowerShell din acest repository.
 
 1. În MeshCentral, selectați dispozitivul și deschideți fila **Terminal**, cu drepturi de administrator.
-2. În [Cuprins](#cuprins), copiați comanda scriptului cu butonul de copiere din colțul blocului de cod.
+2. Copiați comanda scriptului dorit, din secțiunile de mai jos, cu butonul de copiere din colțul blocului de cod.
 3. Lipiți comanda în terminal și apăsați **Enter**. Comanda funcționează atât din CMD, cât și din PowerShell.
 
 Comanda descarcă versiunea curentă a scriptului în `C:\Program Files\ScripturiIT`, apoi o pornește. Dacă descărcarea eșuează, scriptul nu este pornit.
@@ -54,6 +54,26 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1'"
+```
+
+<a id="cmd-winrar"></a>
+
+### <img src="docs/icons/archive.svg" width="24" height="24" alt="" align="center"> Actualizare WinRAR
+
+Instalează automat ultima versiune stabilă WinRAR de pe site-ul oficial, după verificarea semnăturii digitale. [Documentație](docs/Update-WinRAR.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1>
+
+**Doar verificarea versiunii, fără interacțiune și fără modificări ale WinRAR**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -CheckOnly"
+```
+
+**Actualizare sau instalare, fără interacțiune (închide WinRAR dacă rulează)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1'"
 ```
 
 ## <img src="docs/icons/platform.svg" width="24" height="24" alt="" align="center"> Platforme utilizate
