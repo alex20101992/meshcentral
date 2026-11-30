@@ -36,7 +36,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 | Categorie | Variante | Rulare în MeshCentral | Scripturi |
 |---|---|---|---|
-| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad) |
+| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad), [Firefox](#cmd-firefox), [AnyDesk](#cmd-anydesk) |
 | **B. Administrare interactivă** | Una singură, cu meniu sau selecție | Un calculator, prin **Terminal** | [Manager PC](#cmd-manager), [Conexiuni de rețea salvate](#cmd-conexiuni), [Administrare imprimante](#cmd-imprimante) |
 
 ## <img src="docs/icons/refresh.svg" width="24" height="24" alt="" align="center"> A. Instalare și actualizare software
@@ -123,6 +123,46 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-NotepadPlusPlus.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1' -Interactive"
+```
+
+<a id="cmd-firefox"></a>
+
+### <img src="docs/icons/window.svg" width="24" height="24" alt="" align="center"> Actualizare Mozilla Firefox
+
+Ultima versiune din sursa oficială Mozilla; păstrează canalul, arhitectura și limba instalării existente. [Documentație](docs/Update-Firefox.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Firefox.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Firefox.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-Firefox.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-Firefox.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Firefox.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-Firefox.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-Firefox.ps1' -Interactive"
+```
+
+<a id="cmd-anydesk"></a>
+
+### <img src="docs/icons/remote.svg" width="24" height="24" alt="" align="center"> Actualizare AnyDesk
+
+Ultima versiune din sursa oficială AnyDesk; nu întrerupe programul utilizat și nu modifică clienții personalizați. Instalează acces la distanță acolo unde lipsește. [Documentație](docs/Update-AnyDesk.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-AnyDesk.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-AnyDesk.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-AnyDesk.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-AnyDesk.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-AnyDesk.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-AnyDesk.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-AnyDesk.ps1' -Interactive"
 ```
 
 ## <img src="docs/icons/gear.svg" width="24" height="24" alt="" align="center"> B. Administrare interactivă
