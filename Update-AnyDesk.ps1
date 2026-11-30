@@ -10,6 +10,8 @@
     - Modul automat nu intrerupe AnyDesk: daca fereastra este deschisa sau o sesiune poate fi activa,
       actualizarea este omisa.
     - Clientii personalizati si instalarile MSI nu sunt modificate.
+    - Nu pastreaza "AnyDesk Printer": daca apare in timpul instalarii, este eliminata. Imprimantele existente
+      inainte de rulare, inclusiv o imprimanta AnyDesk mai veche, nu sunt modificate.
 
 .PARAMETER Interactive
     Afiseaza versiunea curenta si solicita confirmarea inainte de instalare sau actualizare.
@@ -177,6 +179,42 @@ function Wait-Installed([string]$File, [version]$Minimum) {
     $v
 }
 
+# ---------- imprimanta AnyDesk ----------
+# instalatorul nu ofera un parametru documentat pentru a o exclude, de aceea se compara starea dinainte si de dupa
+function Get-PrinterNames { @(Get-Printer -ErrorAction Stop | ForEach-Object { "$($_.Name)" }) }
+function Get-DriverNames { @(Get-PrinterDriver -ErrorAction Stop | ForEach-Object { "$($_.Name)" }) }
+function Invoke-RemovePrinter([string]$Name) { Get-Printer -ErrorAction Stop | Where-Object { $_.Name -eq $Name } | Remove-Printer -ErrorAction Stop }
+function Invoke-RemoveDriver([string]$Name) { Remove-PrinterDriver -Name $Name -ErrorAction Stop }
+
+# numai elementele AnyDesk care nu existau inainte; fara o lista initiala sigura nu se alege nimic
+function Select-New($Before, $After, [string]$Pattern) {
+    if ($null -eq $Before) { return }
+    $After | Where-Object { $_ -match $Pattern -and @($Before.Names) -notcontains $_ }
+}
+
+function Get-Snapshot([scriptblock]$Reader) { try { @{ Names = @(& $Reader) } } catch { $null } }
+
+function Remove-NewAnyDeskPrinter($Printers, $Drivers) {
+    if ($null -eq $Printers) { Write-Warn 'Imprimantele nu au putut fi citite inainte de instalare; nu se elimina nimic.'; return }
+    # imprimanta poate fi adaugata cu intarziere, de serviciul AnyDesk
+    $found = $false
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $new = @(try { Select-New $Printers (Get-PrinterNames) '^AnyDesk\b.*\bPrinter\b' } catch { })
+        foreach ($n in $new) {
+            $found = $true
+            try { Invoke-RemovePrinter $n; Write-Good "Imprimanta adaugata la instalare a fost eliminata: $n" }
+            catch { Write-Warn "Imprimanta '$n' nu a putut fi eliminata: $($_.Exception.Message)"; return }
+        }
+        if (-not $new.Count -and $found) { break }
+        Start-Sleep -Seconds 3
+    } while ($sw.Elapsed.TotalSeconds -lt 45)
+    if (-not $found) { Write-Info 'Imprimanta AnyDesk nu a fost adaugata.'; return }
+    foreach ($n in @(try { Select-New $Drivers (Get-DriverNames) '^AnyDesk\b' } catch { })) {
+        try { Invoke-RemoveDriver $n; Write-Good "Driverul de imprimanta a fost eliminat: $n" } catch { Write-Info "Driverul '$n' a ramas instalat (in uz)." }
+    }
+}
+
 function Invoke-Main {
     # 1. versiunea curenta, inaintea oricarei operatiuni
     $inst = @(Get-Installations)
@@ -221,11 +259,14 @@ function Invoke-Main {
         $dir = $(if ($cur) { $cur.Dir } else { @(Get-StandardDirs)[0] })
         Write-Info "Se instaleaza AnyDesk $text..."
         $opt = "--install `"$dir`" --start-with-win --silent" + $(if (-not $cur) { ' --create-shortcuts' })
+        $printers = Get-Snapshot { Get-PrinterNames }
+        $drivers = Get-Snapshot { Get-DriverNames }
         $rc = Invoke-Hidden $file $opt
         $now = Wait-Installed (Join-Path $dir 'AnyDesk.exe') $latest
         if (-not (Test-AtLeast $now $latest)) { throw "Instalarea nu a fost confirmata (cod de iesire: $rc; versiune gasita: $(if ($now) { Format-Ver $now } else { 'niciuna' }))." }
         $svc = Get-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue
         if (-not $svc -or "$($svc.Status)" -ne 'Running') { Write-Warn 'Serviciul AnyDesk nu ruleaza; verificati accesul la distanta.' }
+        Remove-NewAnyDeskPrinter $printers $drivers
         Write-Good "AnyDesk $(Format-Ver $now) este instalat (versiune anuntata: $text)."
         return 0
     }

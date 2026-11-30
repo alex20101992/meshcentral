@@ -20,6 +20,7 @@ Afișează versiunea instalată și actualizează sau instalează AnyDesk silen�
 | Ultima versiune | Citită din jurnalul oficial `download.anydesk.com`, numai pentru Windows |
 | Verificare | Semnătura digitală AnyDesk Software GmbH și versiunea pachetului descărcat |
 | Utilizare activă | Dacă fereastra este deschisă sau o sesiune poate fi activă, actualizarea este omisă |
+| Fără AnyDesk Printer | Dacă imprimanta apare în timpul instalării, este eliminată; imprimantele existente dinainte nu sunt modificate |
 | Clienți personalizați și MSI | Sunt semnalați, nu modificați |
 
 ## <img src="icons/checklist.svg" width="24" height="24" alt="" align="center"> Cerințe
