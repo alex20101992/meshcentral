@@ -24,6 +24,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 > [!IMPORTANT]
 > Comanda rulează întotdeauna ultima versiune din ramura `main`, de obicei ca SYSTEM. Antivirusul sau Wazuh poate semnala descărcarea și executarea unui script. Pentru execuție prin **Run Commands**, folosiți doar comenzile marcate „fără interacțiune”.
 
+### Rulare invizibilă pentru utilizator
+
+- Rulați comenzile cu agentul MeshCentral (cont **SYSTEM**): procesele rămân în sesiunea 0, fără ferestre pe ecranul utilizatorului.
+- Nu folosiți opțiunile de rulare ca utilizator conectat; acestea pot afișa consola.
+- Notificările și cererile de consimțământ MeshCentral depind de configurația serverului și nu sunt modificate de scripturi.
+- Efectele rămân vizibile, de exemplu o aplicație nouă, o imprimantă eliminată sau o aplicație închisă la cererea operatorului.
+
 Pentru copiere, folosiți butonul din dreapta fiecărei comenzi.
 
 <a id="cmd-manager"></a>
@@ -74,6 +81,46 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1'"
+```
+
+<a id="cmd-chrome"></a>
+
+### <img src="docs/icons/browser.svg" width="24" height="24" alt="" align="center"> Actualizare Google Chrome
+
+Afișează versiunea curentă, apoi actualizează silențios Chrome sau îl instalează, dacă lipsește. Nu închide browserul. [Documentație](docs/Update-GoogleChrome.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1>
+
+**Doar verificarea versiunii, fără interacțiune și fără modificări ale Chrome**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -CheckOnly"
+```
+
+**Actualizare sau instalare, fără interacțiune și fără închiderea Chrome**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1'"
+```
+
+<a id="cmd-imprimante"></a>
+
+### <img src="docs/icons/printer.svg" width="24" height="24" alt="" align="center"> Administrare imprimante
+
+Inventariază imprimantele calculatorului și permite eliminarea celor selectate. [Documentație](docs/Manage-Printers.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1>
+
+**Doar listare, fără interacțiune și fără modificări ale imprimantelor**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ListOnly"
+```
+
+**Pornire interactivă, cu selecție și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1'"
 ```
 
 ## <img src="docs/icons/platform.svg" width="24" height="24" alt="" align="center"> Platforme utilizate
