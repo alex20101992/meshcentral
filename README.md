@@ -1,6 +1,3 @@
-# wazuh
-Colecție de scripturi PowerShell pentru administrarea, automatizarea, monitorizarea, diagnosticarea și mentenanța sistemelor Windows și infrastructurii IT, testate și utilizate inclusiv prin MeshCentral pentru administrarea de la distanță.
-
 ## Administrare, monitorizare și securitate IT
 
 Scripturile PowerShell din acest repository sunt concepute pentru a fi testate și executate atât local, cât și de la distanță prin intermediul platformei [MeshCentral](https://meshcentral.com/).
