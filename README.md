@@ -36,7 +36,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 | Categorie | Variante | Rulare în MeshCentral | Scripturi |
 |---|---|---|---|
-| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome) |
+| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad) |
 | **B. Administrare interactivă** | Una singură, cu meniu sau selecție | Un calculator, prin **Terminal** | [Manager PC](#cmd-manager), [Conexiuni de rețea salvate](#cmd-conexiuni), [Administrare imprimante](#cmd-imprimante) |
 
 ## <img src="docs/icons/refresh.svg" width="24" height="24" alt="" align="center"> A. Instalare și actualizare software
@@ -83,6 +83,46 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -Interactive"
+```
+
+<a id="cmd-7zip"></a>
+
+### <img src="docs/icons/compress.svg" width="24" height="24" alt="" align="center"> Actualizare 7-Zip
+
+Ultima versiune stabilă de pe site-ul oficial, cu detectarea automată a arhitecturii (x86, x64, ARM64) și verificarea SHA-256. [Documentație](docs/Update-7Zip.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-7Zip.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-7Zip.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-7Zip.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-7Zip.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-7Zip.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-7Zip.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-7Zip.ps1' -Interactive"
+```
+
+<a id="cmd-notepad"></a>
+
+### <img src="docs/icons/editor.svg" width="24" height="24" alt="" align="center"> Actualizare Notepad++
+
+Ultima versiune stabilă de pe site-ul oficial, cu detectarea automată a arhitecturii (x86, x64, ARM64) și verificarea SHA-256. [Documentație](docs/Update-NotepadPlusPlus.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-NotepadPlusPlus.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-NotepadPlusPlus.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-NotepadPlusPlus.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-NotepadPlusPlus.ps1' -Interactive"
 ```
 
 ## <img src="docs/icons/gear.svg" width="24" height="24" alt="" align="center"> B. Administrare interactivă
