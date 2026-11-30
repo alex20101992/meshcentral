@@ -36,7 +36,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 | Categorie | Variante | Rulare în MeshCentral | Scripturi |
 |---|---|---|---|
-| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad), [Firefox](#cmd-firefox), [AnyDesk](#cmd-anydesk) |
+| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [Windows și drivere](#cmd-windows), [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad), [Firefox](#cmd-firefox), [AnyDesk](#cmd-anydesk) |
 | **B. Administrare interactivă** | Una singură, cu meniu sau selecție | Un calculator, prin **Terminal** | [Manager PC](#cmd-manager), [Conexiuni de rețea salvate](#cmd-conexiuni), [Administrare imprimante](#cmd-imprimante) |
 
 ## <img src="docs/icons/refresh.svg" width="24" height="24" alt="" align="center"> A. Instalare și actualizare software
@@ -44,6 +44,26 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 **Pentru un grup de calculatoare:** în MeshCentral selectați dispozitivele, apoi **Group Action → Run commands**, alegeți **Windows PowerShell** și rularea cu **agentul** (SYSTEM). Lipiți comanda din varianta 1.
 
 Ambele variante afișează versiunea curentă. Dacă programul lipsește, este instalat; dacă este la zi, nu se modifică nimic. Varianta 1 nu închide programele deschise.
+
+<a id="cmd-windows"></a>
+
+### <img src="docs/icons/system.svg" width="24" height="24" alt="" align="center"> Actualizare Windows și drivere
+
+Detectează automat sistemul de operare și instalează actualizările și driverele disponibile prin Windows Update. Nu repornește calculatorul fără cerere explicită. [Documentație](docs/Update-Windows.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Windows.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Windows.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-Windows.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-Windows.ps1'"
+```
+
+**Varianta 2 – Individuală, cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-Windows.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-Windows.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-Windows.ps1' -Interactive"
+```
 
 <a id="cmd-winrar"></a>
 
