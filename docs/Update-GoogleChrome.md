@@ -31,30 +31,23 @@ Afișează versiunea instalată, determină ultima versiune stabilă și actuali
 
 ## <img src="icons/terminal.svg" width="24" height="24" alt="" align="center"> Pornire în MeshCentral
 
-Rulați în **Terminal** sau prin **Run Commands**, în Windows PowerShell, cu agentul rulat ca SYSTEM.
-
-Doar verificarea versiunii:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -CheckOnly"
-```
-
-Actualizare sau instalare:
+**Varianta 1 – automată, pentru grupuri de calculatoare.** Selectați dispozitivele, apoi **Group Action → Run commands**, **Windows PowerShell**, rulare cu agentul (SYSTEM). Nu pune întrebări.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1'"
 ```
 
-Numai pe calculatoarele cu Chrome instalat:
+**Varianta 2 – cu confirmare.** Deschideți **Terminal** pe un calculator, cu drepturi de administrator. Se afișează versiunea curentă și cea nouă, apoi se cere `D` sau `N`; fără un răspuns afirmativ nu se modifică nimic.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -OnlyIfInstalled"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -Interactive"
 ```
 
 ## <img src="icons/info.svg" width="24" height="24" alt="" align="center"> Parametri și coduri de ieșire
 
 | Parametru | Efect |
 |---|---|
+| `-Interactive` | Afișează versiunea curentă și cere confirmarea |
 | `-CheckOnly` | Compară versiunile, fără modificări ale Chrome |
 | `-OnlyIfInstalled` | Nu instalează Chrome acolo unde lipsește |
 | `-CloseChrome` | Închide forțat Chrome; **vizibil pentru utilizator** |

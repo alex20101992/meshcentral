@@ -31,28 +31,10 @@ Inventariază imprimantele instalate pe calculator și permite eliminarea lor, i
 
 ## <img src="icons/terminal.svg" width="24" height="24" alt="" align="center"> Pornire în MeshCentral
 
-Doar listare, în **Terminal** sau prin **Run Commands**:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ListOnly"
-```
-
-Selecție interactivă, numai în **Terminal**:
+Selectați un singur dispozitiv, deschideți **Terminal** cu drepturi de administrator (SYSTEM) și lipiți comanda. Nu folosiți **Run Commands** pe grupuri de calculatoare.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1'"
-```
-
-Simularea eliminării după nume:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -Name 'NUME IMPRIMANTA*' -WhatIf"
-```
-
-Eliminare după nume, **fără confirmare**, numai după verificarea simulării:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -Name 'NUME IMPRIMANTA*' -Force"
 ```
 
 ## <img src="icons/info.svg" width="24" height="24" alt="" align="center"> Parametri și coduri de ieșire
@@ -75,7 +57,7 @@ Comenzile cu URL complet pot raporta orice cod nenul ca 1.
 ## <img src="icons/warning.svg" width="24" height="24" alt="" align="center"> Măsuri de siguranță
 
 > [!WARNING]
-> Eliminarea nu poate fi anulată de script. Nu folosiți `-Name '*' -Force`. Salvați mai întâi rezultatul `-ListOnly`: numele, portul și driverul sunt necesare pentru refacere.
+> Eliminarea nu poate fi anulată de script. Nu folosiți `-Name '*' -Force`. Salvați mai întâi lista afișată la pornire: numele, portul și driverul sunt necesare pentru refacere.
 
 - Preferințele de tipărire, permisiunile și documentele în așteptare se pot pierde.
 - Driverele și porturile nu sunt eliminate.

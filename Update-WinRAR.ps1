@@ -9,8 +9,13 @@
     - Descarca instalatorul si verifica semnatura digitala (win.rar GmbH) inainte de orice modificare.
     - Instaleaza silentios, peste versiunea existenta, pastrand licenta (rarreg.key).
     - Pe Windows 64-bit, elimina WinRAR pe 32 de biti numai dupa verificarea instalatorului.
-    - Verifica versiunea instalata la final. Nu necesita interactiune.
+    - Verifica versiunea instalata la final.
+    - Are doua moduri: automat (implicit, fara intrebari) si cu confirmare (-Interactive).
+    - Modul automat nu inchide WinRAR: daca programul ruleaza, actualizarea este omisa.
 
+.PARAMETER Interactive
+    Afiseaza versiunea curenta si solicita confirmarea inainte de instalare sau actualizare.
+    Fara acest parametru, scriptul ruleaza automat, fara intrebari (pentru grupuri de calculatoare).
 .PARAMETER Language
     Codul limbii din numele instalatorului: ru (implicit), ro, en si altele. Daca ultima versiune
     nu este disponibila in limba ceruta, se utilizeaza varianta in engleza.
@@ -18,28 +23,29 @@
     Doar compara versiunile; nu descarca instalatorul si nu modifica nimic.
 .PARAMETER OnlyIfInstalled
     Nu instaleaza WinRAR pe calculatoarele pe care acesta lipseste.
-.PARAMETER SkipIfRunning
-    Se opreste daca WinRAR este in executie. Implicit, procesele WinRAR sunt inchise fortat.
+.PARAMETER ForceClose
+    Inchide fortat WinRAR daca este in executie. ATENTIE: o arhivare in curs se poate pierde.
 
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-WinRAR.ps1
 .EXAMPLE
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-WinRAR.ps1 -CheckOnly
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-WinRAR.ps1 -Interactive
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-WinRAR.ps1 -Language ro -OnlyIfInstalled
 
 .NOTES
     Cerinte   : Windows pe 64 de biti, Windows PowerShell 3.0 - 5.1, administrator sau SYSTEM.
     Cod iesire: 0 = actualizat / nu este necesar; 1 = eroare; 2 = arhitectura fara versiune disponibila;
-                3 = WinRAR in executie (-SkipIfRunning); 10 = actualizare disponibila (-CheckOnly).
+                3 = omis, WinRAR in executie; 10 = actualizare disponibila (-CheckOnly).
 #>
 [CmdletBinding()]
 param(
     [ValidatePattern('^[A-Za-z]{1,10}$')]
     [string]$Language = 'ru',
+    [switch]$Interactive,
     [switch]$CheckOnly,
     [switch]$OnlyIfInstalled,
-    [switch]$SkipIfRunning
+    [switch]$ForceClose
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # bara de progres incetineste mult descarcarea
@@ -150,6 +156,13 @@ function Invoke-Silent([string]$File) {
 
 function Get-RarProcesses { @(Get-Process -Name WinRAR, Rar, UnRAR -ErrorAction SilentlyContinue) }
 
+# numai un raspuns explicit D/DA confirma; lipsa consolei sau Enter inseamna anulare
+function Confirm-Step([string]$Question) {
+    $answer = ''
+    try { $answer = Read-Host "$Question [D/N]" } catch { }
+    [bool]("$answer".Trim() -match '^(d|da|y|yes)$')
+}
+
 function Invoke-Main {
     $archs = @(Get-Architectures)
 
@@ -191,7 +204,13 @@ function Invoke-Main {
 
     $id = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Sunt necesare drepturi de administrator sau SYSTEM.' }
-    if ($SkipIfRunning -and (Get-RarProcesses).Count) { Write-Warn 'WinRAR este in executie; actualizarea a fost omisa.'; return 3 }
+    $close = [bool]$ForceClose
+    if ($Interactive) {
+        $q = $(if ($inst.Count) { "Actualizati WinRAR de la $(Format-Ver $inst[0].Version) la $(Format-Ver $latest)?" } else { "Instalati WinRAR $(Format-Ver $latest)?" })
+        if (-not (Confirm-Step $q)) { Write-Info 'Operatiune anulata. Nu s-a modificat nimic.'; return 0 }
+        if (@(Get-RarProcesses).Count -and -not $close) { $close = Confirm-Step 'WinRAR este in executie. Il inchideti fortat? (o arhivare in curs se poate pierde)' }
+    }
+    if (@(Get-RarProcesses).Count -and -not $close) { Write-Warn 'WinRAR este in executie; actualizarea a fost omisa.'; return 3 }
 
     $run = New-RunDir
     try {
@@ -214,7 +233,7 @@ function Invoke-Main {
         $key = @(@($target) + @($old32 | ForEach-Object { $_.Dir }) | ForEach-Object { Join-Path $_ 'rarreg.key' } | Where-Object { Test-Path -LiteralPath $_ })
         $keyBk = Join-Path $run 'rarreg.key'
         if ($key.Count) { Copy-Item -LiteralPath $key[0] -Destination $keyBk -Force }
-        if ($SkipIfRunning -and (Get-RarProcesses).Count) { Write-Warn 'WinRAR este in executie; actualizarea a fost omisa.'; return 3 }
+        if (@(Get-RarProcesses).Count -and -not $close) { Write-Warn 'WinRAR este in executie; actualizarea a fost omisa.'; return 3 }
         foreach ($p in Get-RarProcesses) { try { $p | Stop-Process -Force; Write-Warn "Proces inchis: $($p.ProcessName) ($($p.Id))" } catch { } }
 
         # 5. eliminarea versiunii pe 32 de biti, apoi instalarea

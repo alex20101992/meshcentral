@@ -33,34 +33,27 @@ Determină automat ultima versiune stabilă WinRAR de pe site-ul oficial și o i
 
 ## <img src="icons/terminal.svg" width="24" height="24" alt="" align="center"> Pornire în MeshCentral
 
-Selectați dispozitivul și rulați una dintre comenzi în **Terminal** sau prin **Run Commands**, în Windows PowerShell, cu agentul rulat ca SYSTEM.
-
-Doar verificarea versiunii:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -CheckOnly"
-```
-
-Actualizare sau instalare:
+**Varianta 1 – automată, pentru grupuri de calculatoare.** Selectați dispozitivele, apoi **Group Action → Run commands**, **Windows PowerShell**, rulare cu agentul (SYSTEM). Nu pune întrebări.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1'"
 ```
 
-Actualizare numai acolo unde WinRAR este instalat și nu rulează:
+**Varianta 2 – cu confirmare.** Deschideți **Terminal** pe un calculator, cu drepturi de administrator. Se afișează versiunea curentă și cea nouă, apoi se cere `D` sau `N`; fără un răspuns afirmativ nu se modifică nimic.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -OnlyIfInstalled -SkipIfRunning"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -Interactive"
 ```
 
 ## <img src="icons/info.svg" width="24" height="24" alt="" align="center"> Parametri și coduri de ieșire
 
 | Parametru | Efect |
 |---|---|
+| `-Interactive` | Afișează versiunea curentă și cere confirmarea |
 | `-Language` | Limba instalatorului: `ru` (implicit), `ro`, `en` și altele; dacă lipsește pentru ultima versiune, se folosește engleza |
 | `-CheckOnly` | Compară versiunile, fără descărcarea instalatorului WinRAR |
 | `-OnlyIfInstalled` | Nu instalează WinRAR acolo unde lipsește |
-| `-SkipIfRunning` | Se oprește dacă WinRAR este în execuție |
+| `-ForceClose` | Închide forțat WinRAR; **o arhivare în curs se poate pierde** |
 
 | Cod | Semnificație |
 |:---:|---|
@@ -75,7 +68,7 @@ Codurile exacte se obțin prin `powershell.exe -File`. Comenzile cu URL complet 
 ## <img src="icons/warning.svg" width="24" height="24" alt="" align="center"> Măsuri de siguranță
 
 > [!WARNING]
-> Implicit, procesele WinRAR sunt închise forțat, iar o arhivare în curs se poate pierde. Folosiți `-SkipIfRunning` în timpul programului de lucru.
+> `-ForceClose` închide forțat WinRAR, iar o arhivare în curs se poate pierde. Implicit, dacă WinRAR rulează, actualizarea este omisă; repetați comanda mai târziu.
 
 - Dacă descărcarea sau verificarea semnăturii eșuează, WinRAR rămâne neschimbat.
 - Limba interfeței se poate schimba la actualizare; indicați-o prin `-Language`.

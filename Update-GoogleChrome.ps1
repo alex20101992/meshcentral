@@ -10,7 +10,11 @@
     - Verifica semnatura digitala (Google LLC) a fisierelor executate.
     - Nu afiseaza ferestre si nu inchide Chrome. Daca browserul este deschis, versiunea noua
       se activeaza la urmatoarea pornire a acestuia.
+    - Are doua moduri: automat (implicit, fara intrebari) si cu confirmare (-Interactive).
 
+.PARAMETER Interactive
+    Afiseaza versiunea curenta si solicita confirmarea inainte de instalare sau actualizare.
+    Fara acest parametru, scriptul ruleaza automat, fara intrebari (pentru grupuri de calculatoare).
 .PARAMETER CheckOnly
     Doar afiseaza si compara versiunile, fara modificari.
 .PARAMETER OnlyIfInstalled
@@ -21,7 +25,7 @@
 .EXAMPLE
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-GoogleChrome.ps1
 .EXAMPLE
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-GoogleChrome.ps1 -CheckOnly
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Update-GoogleChrome.ps1 -Interactive
 
 .NOTES
     Cerinte   : Windows 10 / Server 2016 sau mai nou, Windows PowerShell 5.1, SYSTEM sau administrator.
@@ -31,6 +35,7 @@
 #>
 [CmdletBinding()]
 param(
+    [switch]$Interactive,
     [switch]$CheckOnly,
     [switch]$OnlyIfInstalled,
     [switch]$CloseChrome
@@ -188,6 +193,13 @@ function Install-Msi([string]$Arch) {
     finally { Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# numai un raspuns explicit D/DA confirma; lipsa consolei sau Enter inseamna anulare
+function Confirm-Step([string]$Question) {
+    $answer = ''
+    try { $answer = Read-Host "$Question [D/N]" } catch { }
+    [bool]("$answer".Trim() -match '^(d|da|y|yes)$')
+}
+
 function Invoke-Main {
     # 1. versiunea curenta, inaintea oricarei operatiuni
     $info = Get-ChromeInfo
@@ -206,7 +218,7 @@ function Invoke-Main {
     if ($latest) { Write-Log 'INFO' "Ultima versiune stabila: $latest" }
     $close = $CloseChrome -and -not $CheckOnly
     if ($latest -and (Test-Current $info $latest) -and -not ($info.Pending -and $close)) {
-        if ($info.Version -lt $latest -and -not $CheckOnly) { Invoke-PendingUpdate $info; $info = Get-ChromeInfo }
+        if ($info.Version -lt $latest -and -not $CheckOnly -and $IsAdmin -and -not $Interactive) { Invoke-PendingUpdate $info; $info = Get-ChromeInfo }
         Write-Final $info
         return 0
     }
@@ -217,6 +229,11 @@ function Invoke-Main {
     }
 
     if (-not $IsAdmin) { throw 'Sunt necesare drepturi de administrator sau SYSTEM.' }
+    if ($Interactive) {
+        $to = $(if ($latest) { "versiunea $latest" } else { 'ultima versiune oferita de Google' })
+        $q = $(if ($info) { "Actualizati Chrome de la $($info.Version) la ${to}?" } else { "Instalati Chrome, ${to}?" })
+        if (-not (Confirm-Step $q)) { Write-Log 'INFO' 'Operatiune anulata. Nu s-a modificat nimic.'; return 0 }
+    }
     if ($close) {
         $p = @(Get-Process -Name chrome -ErrorAction SilentlyContinue)
         if ($p.Count) {

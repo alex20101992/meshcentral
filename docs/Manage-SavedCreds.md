@@ -36,43 +36,10 @@ Elementele cu probleme apar cu roșu, iar cele legate de serverele urmărite sun
 
 ## <img src="icons/terminal.svg" width="24" height="24" alt="" align="center"> Pornire în MeshCentral
 
-### 1. Copierea scriptului pe calculatorul administrat
-
-În MeshCentral, selectați dispozitivul și deschideți fila **Terminal**. Porniți o sesiune **PowerShell cu drepturi de administrator** (de obicei SYSTEM), apoi descărcați scriptul:
+Selectați un singur dispozitiv, deschideți **Terminal** cu drepturi de administrator (SYSTEM) și lipiți comanda. Nu folosiți **Run Commands** pe grupuri de calculatoare.
 
 ```powershell
-$d = "$env:ProgramFiles\ScripturiIT"; New-Item $d -ItemType Directory -Force | Out-Null
-```
-
-```powershell
-[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile "$d\Manage-SavedCreds.ps1"
-```
-
-Fără acces la internet, creați folderul cu prima comandă și încărcați fișierul în `C:\Program Files\ScripturiIT` din fila **Files**.
-
-### 2. Pornirea scriptului
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\Manage-SavedCreds.ps1" -ListOnly -NoCheck
-```
-
-Comanda doar listează elementele, fără verificări și fără modificări. Pentru selecția interactivă, eliminați `-ListOnly -NoCheck` și rulați scriptul din **Terminal**.
-
-> [!NOTE]
-> Listarea cu `-ListOnly` și ștergerea cu `-Select` nu cer răspunsuri, deci pot fi rulate și prin **Run Commands**, în Windows PowerShell, cu agentul rulat ca SYSTEM.
-
-### 3. Exemple
-
-Afișarea elementelor legate de anumite servere:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\Manage-SavedCreds.ps1" -Targets "SERVER01,192.0.2.10" -OnlyTarget -ListOnly
-```
-
-Eliminarea tuturor elementelor cu probleme, **fără confirmare**:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\Manage-SavedCreds.ps1" -Select e
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1'"
 ```
 
 ## <img src="icons/info.svg" width="24" height="24" alt="" align="center"> Parametri și selecție
@@ -98,10 +65,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\Scrip
 ## <img src="icons/warning.svg" width="24" height="24" alt="" align="center"> Măsuri de siguranță
 
 > [!WARNING]
-> Elementele eliminate nu pot fi restaurate de script. Începeți întotdeauna cu `-ListOnly`.
+> Elementele eliminate nu pot fi restaurate de script. Verificați lista afișată înainte de selecție.
 
 - Verificarea încearcă autentificarea pe servere. O parolă greșită poate genera evenimentul 4625 și poate contribui la blocarea contului; folosiți `-NoCheck` pentru a o evita.
-- Starea „cu probleme” poate fi temporară, de exemplu când serverul este oprit. Verificați lista înainte de `-Select e`.
+- Starea „cu probleme” poate fi temporară, de exemplu când serverul este oprit. Verificați lista înainte de a selecta `e`.
 - Repornirea serviciului Workstation închide toate conexiunile SMB. Salvați în prealabil fișierele deschise.
 - Sub SYSTEM, scriptul rulează fără fereastră în sesiunile utilizatorilor, prin sarcini programate temporare. Respectați politica internă privind informarea utilizatorilor.
 - Jurnalul conține nume de conturi și servere, iar folderul implicit este accesibil utilizatorilor locali. Indicați prin `-WorkDir` un folder restricționat sau ștergeți jurnalul după analiză.

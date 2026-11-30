@@ -31,32 +31,15 @@ Consolă interactivă care reunește operațiunile uzuale de administrare și me
 - Windows 7 / Windows Server 2008 R2 sau o versiune mai nouă.
 - Windows PowerShell, de preferat 5.1; PowerShell 7 nu este compatibil.
 - Drepturi de administrator sau cont SYSTEM și o consolă interactivă.
-- Comanda de descărcare de mai jos necesită PowerShell 3.0 sau mai nou; pe versiuni mai vechi, folosiți fila **Files**.
+- Comanda de mai jos necesită PowerShell 3.0 sau mai nou; pe versiuni mai vechi, încărcați scriptul din fila **Files**.
 
 ## <img src="icons/terminal.svg" width="24" height="24" alt="" align="center"> Pornire în MeshCentral
 
-### 1. Copierea scriptului pe calculatorul administrat
-
-În MeshCentral, selectați dispozitivul și deschideți fila **Terminal**. Porniți o sesiune **PowerShell cu drepturi de administrator** (de obicei SYSTEM), apoi descărcați scriptul:
+Selectați un singur dispozitiv, deschideți **Terminal** cu drepturi de administrator (SYSTEM) și lipiți comanda. Nu folosiți **Run Commands** pe grupuri de calculatoare.
 
 ```powershell
-$d = "$env:ProgramFiles\ScripturiIT"; New-Item $d -ItemType Directory -Force | Out-Null
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1' -OutFile 'C:\Program Files\ScripturiIT\AutorunManager0.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\AutorunManager0.ps1'"
 ```
-
-```powershell
-[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1' -OutFile "$d\AutorunManager0.ps1"
-```
-
-Fără acces la internet, creați folderul cu prima comandă și încărcați fișierul în `C:\Program Files\ScripturiIT` din fila **Files**.
-
-### 2. Pornirea scriptului
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\AutorunManager0.ps1"
-```
-
-> [!NOTE]
-> Scriptul așteaptă răspunsuri de la operator. Folosiți **Terminal**, nu **Run Commands**; fără consolă interactivă, se oprește automat.
 
 ## <img src="icons/info.svg" width="24" height="24" alt="" align="center"> Mod de utilizare
 

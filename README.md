@@ -22,24 +22,81 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 > Sunt necesare Windows PowerShell 3.0 sau mai nou, drepturi de administrator și acces la `raw.githubusercontent.com`. Fără internet, încărcați fișierul din fila **Files**, conform documentației scriptului.
 
 > [!IMPORTANT]
-> Comanda rulează întotdeauna ultima versiune din ramura `main`, de obicei ca SYSTEM. Antivirusul sau Wazuh poate semnala descărcarea și executarea unui script. Pentru execuție prin **Run Commands**, folosiți doar comenzile marcate „fără interacțiune”.
+> Comanda rulează întotdeauna ultima versiune din ramura `main`, de obicei ca SYSTEM. Antivirusul sau Wazuh poate semnala descărcarea și executarea unui script. Prin **Run Commands**, folosiți doar varianta 1 a scripturilor din categoria A.
 
 ### Rulare invizibilă pentru utilizator
 
 - Rulați comenzile cu agentul MeshCentral (cont **SYSTEM**): procesele rămân în sesiunea 0, fără ferestre pe ecranul utilizatorului.
 - Nu folosiți opțiunile de rulare ca utilizator conectat; acestea pot afișa consola.
 - Notificările și cererile de consimțământ MeshCentral depind de configurația serverului și nu sunt modificate de scripturi.
+- Varianta 1 din categoria A nu deschide ferestre și nu pune întrebări.
 - Efectele rămân vizibile, de exemplu o aplicație nouă, o imprimantă eliminată sau o aplicație închisă la cererea operatorului.
 
-Pentru copiere, folosiți butonul din dreapta fiecărei comenzi.
+## <img src="docs/icons/folder.svg" width="24" height="24" alt="" align="center"> Clasificarea scripturilor
+
+| Categorie | Variante | Rulare în MeshCentral | Scripturi |
+|---|---|---|---|
+| **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome) |
+| **B. Administrare interactivă** | Una singură, cu meniu sau selecție | Un calculator, prin **Terminal** | [Manager PC](#cmd-manager), [Conexiuni de rețea salvate](#cmd-conexiuni), [Administrare imprimante](#cmd-imprimante) |
+
+## <img src="docs/icons/refresh.svg" width="24" height="24" alt="" align="center"> A. Instalare și actualizare software
+
+**Pentru un grup de calculatoare:** în MeshCentral selectați dispozitivele, apoi **Group Action → Run commands**, alegeți **Windows PowerShell** și rularea cu **agentul** (SYSTEM). Lipiți comanda din varianta 1.
+
+Ambele variante afișează versiunea curentă. Dacă programul lipsește, este instalat; dacă este la zi, nu se modifică nimic. Varianta 1 nu închide programele deschise.
+
+<a id="cmd-winrar"></a>
+
+### <img src="docs/icons/archive.svg" width="24" height="24" alt="" align="center"> Actualizare WinRAR
+
+Ultima versiune stabilă de pe site-ul oficial, cu verificarea semnăturii digitale. [Documentație](docs/Update-WinRAR.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -Interactive"
+```
+
+<a id="cmd-chrome"></a>
+
+### <img src="docs/icons/browser.svg" width="24" height="24" alt="" align="center"> Actualizare Google Chrome
+
+Ultima versiune stabilă, prin serviciile oficiale Google. Dacă browserul este deschis, versiunea nouă se activează la următoarea pornire. [Documentație](docs/Update-GoogleChrome.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1>
+
+**Varianta 1 – Automată, pentru grupuri de calculatoare (fără confirmare)**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1'"
+```
+
+**Varianta 2 – Cu afișarea versiunii curente și confirmare**
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -Interactive"
+```
+
+## <img src="docs/icons/gear.svg" width="24" height="24" alt="" align="center"> B. Administrare interactivă
+
+> [!WARNING]
+> Porniți aceste scripturi pe un singur calculator, din **Terminal**. Nu le folosiți prin **Run Commands** pe grupuri: necesită răspunsurile operatorului.
 
 <a id="cmd-manager"></a>
 
 ### <img src="docs/icons/monitor.svg" width="24" height="24" alt="" align="center"> Manager PC
 
-URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1>
+Programe la pornire, aplicații instalate, extensii de browser, curățare, mentenanță și Windows Update. [Documentație](docs/AutorunManager0.md)
 
-**Pornire interactivă**
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1>
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1' -OutFile 'C:\Program Files\ScripturiIT\AutorunManager0.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\AutorunManager0.ps1'"
@@ -49,75 +106,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ### <img src="docs/icons/key.svg" width="24" height="24" alt="" align="center"> Conexiuni de rețea salvate
 
+Inventariază și verifică credențiale, unități mapate, sesiuni SMB, imprimante și comenzi rapide de rețea, apoi elimină elementele selectate. Verificarea încearcă autentificarea pe servere. [Documentație](docs/Manage-SavedCreds.md)
+
 URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1>
-
-**Doar listare, fără interacțiune și fără modificarea conexiunilor**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ListOnly -NoCheck"
-```
-
-**Pornire interactivă, cu verificare și selecție pentru eliminare**
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1'"
-```
-
-<a id="cmd-winrar"></a>
-
-### <img src="docs/icons/archive.svg" width="24" height="24" alt="" align="center"> Actualizare WinRAR
-
-Instalează automat ultima versiune stabilă WinRAR de pe site-ul oficial, după verificarea semnăturii digitale. [Documentație](docs/Update-WinRAR.md)
-
-URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1>
-
-**Doar verificarea versiunii, fără interacțiune și fără modificări ale WinRAR**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -CheckOnly"
-```
-
-**Actualizare sau instalare, fără interacțiune (închide WinRAR dacă rulează)**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-WinRAR.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-WinRAR.ps1'"
-```
-
-<a id="cmd-chrome"></a>
-
-### <img src="docs/icons/browser.svg" width="24" height="24" alt="" align="center"> Actualizare Google Chrome
-
-Afișează versiunea curentă, apoi actualizează silențios Chrome sau îl instalează, dacă lipsește. Nu închide browserul. [Documentație](docs/Update-GoogleChrome.md)
-
-URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1>
-
-**Doar verificarea versiunii, fără interacțiune și fără modificări ale Chrome**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -CheckOnly"
-```
-
-**Actualizare sau instalare, fără interacțiune și fără închiderea Chrome**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Update-GoogleChrome.ps1' -OutFile 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Update-GoogleChrome.ps1'"
 ```
 
 <a id="cmd-imprimante"></a>
 
 ### <img src="docs/icons/printer.svg" width="24" height="24" alt="" align="center"> Administrare imprimante
 
-Inventariază imprimantele calculatorului și permite eliminarea celor selectate. [Documentație](docs/Manage-Printers.md)
+Inventariază imprimantele calculatorului și le elimină pe cele selectate, după confirmare. [Documentație](docs/Manage-Printers.md)
 
 URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1>
-
-**Doar listare, fără interacțiune și fără modificări ale imprimantelor**
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ListOnly"
-```
-
-**Pornire interactivă, cu selecție și confirmare**
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1'"
