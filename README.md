@@ -24,15 +24,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 > [!IMPORTANT]
 > Comanda rulează întotdeauna ultima versiune din ramura `main`, de obicei ca SYSTEM. Antivirusul sau Wazuh poate semnala descărcarea și executarea unui script. Pentru execuție prin **Run Commands**, folosiți doar comenzile marcate „fără interacțiune”.
 
-<a id="cuprins"></a>
-
-## <img src="docs/icons/folder.svg" width="24" height="24" alt="" align="center"> Cuprins
-
-| Script | Funcții | Utilizare | Acces |
-|---|---|---|---|
-| <img src="docs/icons/monitor.svg" width="24" height="24" alt="" align="center"> **Manager PC**<br>[`AutorunManager0.ps1`](AutorunManager0.ps1) | Programe la pornire, aplicații instalate, extensii de browser, curățare, mentenanță, Windows Update | Optimizarea, depanarea și întreținerea calculatoarelor | [Copiere rapidă](#cmd-manager)<br>[Documentație](docs/AutorunManager0.md) |
-| <img src="docs/icons/key.svg" width="24" height="24" alt="" align="center"> **Conexiuni de rețea salvate**<br>[`Manage-SavedCreds.ps1`](Manage-SavedCreds.ps1) | Inventariază, verifică și elimină credențiale, unități mapate, sesiuni SMB, imprimante și comenzi rapide de rețea, fără citirea parolelor | Eliminarea conexiunilor învechite, a erorilor de autentificare și a blocărilor de cont | [Copiere rapidă](#cmd-conexiuni)<br>[Documentație](docs/Manage-SavedCreds.md) |
-
 Pentru copiere, folosiți butonul din dreapta fiecărei comenzi.
 
 <a id="cmd-manager"></a>
