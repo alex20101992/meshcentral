@@ -1,3 +1,29 @@
+<#
+.SYNOPSIS
+    Manager PC - consola interactiva de administrare si mentenanta pentru Windows.
+
+.DESCRIPTION
+    Reuneste intr-un singur meniu operatiunile uzuale de administrare:
+      1. Programe la pornire (autorun): listare si dezactivare reversibila
+      2. Aplicatii instalate: dezinstalare standard, silentioasa sau fortata
+      3. Restaurarea elementelor de pornire dezactivate
+      4. Extensii de browser: listare, eliminare, blocare prin politica
+      5. Curatarea fisierelor temporare si a memoriilor cache
+      6. Mentenanta: diagnosticare, reparare, retea, imprimare, repornire
+      7. Windows Update: cautare, instalare, istoric, dezinstalare, resetare
+
+.EXAMPLE
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\AutorunManager0.ps1
+
+.NOTES
+    Cerinte  : Windows 7 / Server 2008 R2 sau mai nou; Windows PowerShell (nu PowerShell 7).
+    Drepturi : Administrator sau SYSTEM (de exemplu, prin terminalul MeshCentral).
+    Rulare   : necesita o consola interactiva.
+    Backup   : %ProgramData%\AutorunManager
+    Textele sunt scrise intentionat fara diacritice, pentru afisare corecta in orice consola.
+#>
+
+# ================= CONFIGURARE SI FUNCTII COMUNE =================
 $ErrorActionPreference = 'Stop'
 $BkDir = "$env:ProgramData\AutorunManager"
 $BkFile = "$BkDir\autorun-backup.xml"
@@ -8,26 +34,30 @@ $Me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $IsSys = $Me -eq 'S-1-5-18'
 $Hives = New-Object System.Collections.ArrayList
 $Sh = New-Object -ComObject WScript.Shell
-$ExitMsg = @{ 0 = '[OK] Dezinstalat.'; 3010 = '[OK] Dezinstalat - necesita repornire.'; 1605 = '[!] Produsul nu mai este instalat.'; 1602 = '[!] Anulat de utilizator.' }
+$ExitMsg = @{ 0 = '[OK] Dezinstalare finalizata.'; 3010 = '[OK] Dezinstalare finalizata; este necesara repornirea.'; 1605 = '[ATENTIE] Produsul nu mai este instalat.'; 1602 = '[ATENTIE] Operatiune anulata de utilizator.'; 1618 = '[ATENTIE] O alta instalare este in curs.'; 1641 = '[OK] Dezinstalare finalizata; sistemul reporneste.' }
 
 function New-Obj($h) { New-Object PSObject -Property $h }
 function Cut($s, $n) { $s = "$s" -replace '\s+', ' '; if ($s.Length -gt $n) { $s.Substring(0, $n - 2) + '..' } else { $s } }
 function Ask($m) { (Read-Host "$m [D/N]") -match '^(d|da|y|yes)$' }
 function Get-Sel($t, $max) {
     $r = @(foreach ($p in "$t" -split '[,;\s]+') {
-        if ($p -match '^(\d+)-(\d+)$') { [int]$Matches[1]..[int]$Matches[2] } elseif ($p -match '^\d+$') { [int]$p }
+        if ($p -match '^(\d+)-(\d+)$') { [int]$Matches[1]..[math]::Min([int]$Matches[2], [math]::Max([int]$Matches[1], $max)) } elseif ($p -match '^\d+$') { [int]$p }
     })
     @($r | Where-Object { $_ -ge 1 -and $_ -le $max } | Sort-Object -Unique)
 }
-function Get-Bk { if (Test-Path $BkFile) { try { Import-Clixml $BkFile } catch { } } }
+function Get-Bk { if (Test-Path $BkFile) { try { Import-Clixml $BkFile } catch {
+    # fisierul ilizibil se pastreaza sub alt nume, ca sa nu fie suprascris la urmatoarea salvare
+    $c = "$BkFile.corupt_$(Get-Date -Format 'yyyyMMddHHmmss')"; Move-Item -LiteralPath $BkFile -Destination $c -Force
+    Write-Host "[ATENTIE] Copia de siguranta nu a putut fi citita si a fost pastrata in: $c" -ForegroundColor Yellow
+} } }
 function Save-Bk($a) {
     $a = @($a | Where-Object { $_ })
     if ($a.Count) { New-Item $BkDir -ItemType Directory -Force | Out-Null; $a | Export-Clixml $BkFile }
     else { Remove-Item $BkFile -Force -ErrorAction SilentlyContinue }
 }
-function Add-Bk($tip, $nume, $src, $val) { Save-Bk (@(Get-Bk) + (New-Obj @{ Id = [guid]::NewGuid().ToString(); Tip = $tip; Nume = $nume; Sursa = $src; Valoare = $val })) }
+function Add-Bk($tip, $nume, $src, $val, $kind) { Save-Bk (@(Get-Bk) + (New-Obj @{ Id = [guid]::NewGuid().ToString(); Tip = $tip; Nume = $nume; Sursa = $src; Valoare = $val; Kind = $kind })) }
 
-# --- utilitare cai (folosite la eliminarea fortata) ---
+# --- utilitare pentru cai (folosite la eliminarea fortata) ---
 function Expand-Str($s) { [Environment]::ExpandEnvironmentVariables(("$s" -replace '"', '').Trim()) }
 function Test-In($p, $d) {
     $p = (Expand-Str $p).TrimEnd('\'); $d = "$d".TrimEnd('\')
@@ -49,6 +79,7 @@ function Get-Prot {
 }
 # folder sigur de sters: nu e radacina, nu e folder de sistem/profil si nu e in Windows, Common Files, Package Cache etc.
 function Test-SafeDir($d) {
+    if ((Expand-Str $d) -notmatch '^[A-Za-z]:\\') { return $false }   # caile relative ar fi raportate la folderul curent
     try { $d = [IO.Path]::GetFullPath((Expand-Str $d)).TrimEnd('\') } catch { return $false }
     if ($d -notmatch '^[A-Za-z]:\\[^\\]+') { return $false }
     foreach ($p in Get-Prot) { if ($d -eq $p -or $p.StartsWith("$d\", [StringComparison]::OrdinalIgnoreCase)) { return $false } }
@@ -62,9 +93,10 @@ function Get-AppDir($loc, $un, $ico) {
     $c = @("$loc")
     try { $c += Split-Path (Expand-Str (Split-Cmd $un)[0]) -Parent } catch { }
     try { $c += Split-Path (Expand-Str ("$ico" -replace ',\s*-?\d+\s*$', '')) -Parent } catch { }
-    foreach ($p in $c) { $p = (Expand-Str $p).TrimEnd('\'); if ($p -and (Test-Path -LiteralPath $p -PathType Container) -and (Test-SafeDir $p)) { return $p } }
+    foreach ($p in $c) { $p = (Expand-Str $p).TrimEnd('\'); if ($p -and (Test-Path -LiteralPath $p -PathType Container) -and (Test-SafeDir $p)) { return [IO.Path]::GetFullPath($p).TrimEnd('\') } }
 }
 
+# ================= 1 + 3. AUTORUN SI RESTAURARE =================
 function Get-Profiles {
     foreach ($p in Get-ChildItem "$HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList" -ErrorAction SilentlyContinue) {
         $sid = $p.PSChildName; $dir = $p.GetValue('ProfileImagePath')
@@ -74,7 +106,7 @@ function Get-Profiles {
             cmd /c "reg load `"HKU\$sid`" `"$dir\NTUSER.DAT`" >nul 2>&1"
             if (Test-Path $root) { [void]$Hives.Add($sid) }
         }
-        if (Test-Path $root) { New-Obj @{ Nume = (Split-Path $dir -Leaf) + $(if ($sid -eq $Me) { ' (tu)' }); Root = $root; Dir = $dir } }
+        if (Test-Path $root) { New-Obj @{ Nume = (Split-Path $dir -Leaf) + $(if ($sid -eq $Me) { ' (curent)' }); Root = $root; Dir = $dir } }
     }
 }
 function Dismount-Hives {
@@ -109,10 +141,10 @@ function Get-Tasks($f) {
 }
 function Get-Autorun($prof) {
     $L = New-Object System.Collections.ArrayList
-    Add-Root $L $HKLM 'MASINA'
-    Add-Reg $L "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run" 'MASINA' 'Run x86'
-    Add-Reg $L "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnce" 'MASINA' 'RunOnce86'
-    Add-Fold $L "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup" 'MASINA'
+    Add-Root $L $HKLM 'CALCULATOR'
+    Add-Reg $L "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Run" 'CALCULATOR' 'Run x86'
+    Add-Reg $L "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\RunOnce" 'CALCULATOR' 'RunOnce86'
+    Add-Fold $L "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup" 'CALCULATOR'
     foreach ($u in $prof) {
         Add-Root $L $u.Root $u.Nume
         Add-Fold $L "$($u.Dir)\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup" $u.Nume
@@ -140,36 +172,41 @@ function Disable-Item($x) {
         Move-Item -LiteralPath $x.Src -Destination $d -Force
         Add-Bk 'Folder' $x.Nume $x.Src $d
     }
-    else { Add-Bk 'Registry' $x.Nume $x.Src $x.Cmd; Remove-ItemProperty -LiteralPath $x.Src -Name $x.Nume -Force }
-    Write-Host "  [OK] Dezactivat: $($x.Nume)" -ForegroundColor Green
+    else {
+        # se salveaza valoarea neexpandata si tipul ei (REG_SZ / REG_EXPAND_SZ), pentru o restaurare identica
+        $key = Get-Item -LiteralPath $x.Src
+        Add-Bk 'Registry' $x.Nume $x.Src $key.GetValue($x.Nume, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) $key.GetValueKind($x.Nume).ToString()
+        Remove-ItemProperty -LiteralPath $x.Src -Name $x.Nume -Force
+    }
+    Write-Host "  [OK] Element dezactivat: $($x.Nume)" -ForegroundColor Green
 }
 
 function Invoke-Autorun {
     $p = @(Get-Profiles)
-    Write-Host "Profiluri: $(($p | ForEach-Object { $_.Nume }) -join ', ')" -ForegroundColor DarkGray
+    Write-Host "Profiluri detectate: $(($p | ForEach-Object { $_.Nume }) -join ', ')" -ForegroundColor DarkGray
     $it = @(Get-Autorun $p)
-    if (!$it) { Write-Host 'Nu am gasit intrari de autorun.' -ForegroundColor Yellow; return }
+    if (!$it) { Write-Host 'Nu au fost identificate elemente de pornire automata.' -ForegroundColor Yellow; return }
     $cw = 50; try { $cw = [math]::Max(20, $Host.UI.RawUI.WindowSize.Width - 80) } catch { }
     $f = "{0,3} {1,-10} {2,-10} {3,-18} {4,-32} {5}"
-    Write-Host ($f -f '#', 'Stare', 'Tip', 'Unde', 'Nume', 'Comanda') -ForegroundColor White
+    Write-Host ($f -f '#', 'Stare', 'Tip', 'Locatie', 'Nume', 'Comanda') -ForegroundColor White
     for ($i = 0; $i -lt $it.Count; $i++) {
         $x = $it[$i]
-        Write-Host ($f -f ($i + 1), $(if ($x.On) { 'Activ' } else { 'DEZACTIVAT' }), $x.Tip, (Cut $x.Unde 18), (Cut $x.Nume 32), (Cut $x.Cmd $cw)) -ForegroundColor $(if ($x.On) { 'Gray' } else { 'DarkGray' })
+        Write-Host ($f -f ($i + 1), $(if ($x.On) { 'Activ' } else { 'Dezactivat' }), $x.Tip, (Cut $x.Unde 18), (Cut $x.Nume 32), (Cut $x.Cmd $cw)) -ForegroundColor $(if ($x.On) { 'Gray' } else { 'DarkGray' })
     }
-    Write-Host "`nTotal: $($it.Count) intrari ($(@($it | Where-Object { $_.On }).Count) active)" -ForegroundColor DarkGray
-    $idx = @(Get-Sel (Read-Host 'Numere de dezactivat (ex: 3 | 1,4 | 2-6; Enter = inapoi)') $it.Count | Where-Object { $it[$_ - 1].On })
+    Write-Host "`nTotal: $($it.Count) elemente ($(@($it | Where-Object { $_.On }).Count) active)" -ForegroundColor DarkGray
+    $idx = @(Get-Sel (Read-Host 'Elemente de dezactivat (ex.: 3 | 1,4 | 2-6; Enter = inapoi)') $it.Count | Where-Object { $it[$_ - 1].On })
     if (!$idx) { return }
     $idx | ForEach-Object { Write-Host "  [$_] $($it[$_ - 1].Nume) ($($it[$_ - 1].Tip) / $($it[$_ - 1].Unde))" -ForegroundColor Yellow }
-    if (!(Ask 'Confirmi dezactivarea?')) { return }
+    if (!(Ask 'Confirmati dezactivarea?')) { return }
     foreach ($i in $idx) { try { Disable-Item $it[$i - 1] } catch { Write-Host "  [EROARE] $($it[$i - 1].Nume): $($_.Exception.Message)" -ForegroundColor Red } }
 }
 
 function Invoke-Restore {
-    $L = @(Get-Autorun (Get-Profiles) | Where-Object { !$_.On } | ForEach-Object { New-Obj @{ Nume = $_.Nume; Info = "Task: $($_.Src)"; X = $_; B = $null } }) +
+    $L = @(Get-Autorun (Get-Profiles) | Where-Object { !$_.On } | ForEach-Object { New-Obj @{ Nume = $_.Nume; Info = "Sarcina programata: $($_.Src)"; X = $_; B = $null } }) +
          @(Get-Bk | ForEach-Object { New-Obj @{ Nume = $_.Nume; Info = "$($_.Tip): $($_.Sursa)"; X = $null; B = $_ } })
-    if (!$L) { Write-Host 'Nu exista nimic de restaurat.' -ForegroundColor Yellow; return }
+    if (!$L) { Write-Host 'Nu exista elemente de restaurat.' -ForegroundColor Yellow; return }
     for ($i = 0; $i -lt $L.Count; $i++) { Write-Host ("{0,3} {1,-34} {2}" -f ($i + 1), (Cut $L[$i].Nume 34), (Cut $L[$i].Info 80)) }
-    $sel = @(Get-Sel (Read-Host 'Numere de reactivat (Enter = inapoi)') $L.Count)
+    $sel = @(Get-Sel (Read-Host 'Elemente de reactivat (Enter = inapoi)') $L.Count)
     foreach ($n in $sel) {
         $e = $L[$n - 1]
         try {
@@ -177,17 +214,18 @@ function Invoke-Restore {
                 if ($b.Tip -eq 'Folder') { Move-Item -LiteralPath $b.Valoare -Destination $b.Sursa -Force }
                 else {
                     if (!(Test-Path -LiteralPath $b.Sursa)) { New-Item -Path $b.Sursa -Force | Out-Null }
-                    New-ItemProperty -LiteralPath $b.Sursa -Name $b.Nume -Value $b.Valoare -PropertyType String -Force | Out-Null
+                    New-ItemProperty -LiteralPath $b.Sursa -Name $b.Nume -Value $b.Valoare -PropertyType $(if ($b.Kind) { $b.Kind } else { 'String' }) -Force | Out-Null
                 }
                 Save-Bk @(Get-Bk | Where-Object { $_.Id -ne $b.Id })
             }
             else { $e.X.Task.Enabled = $true }
-            Write-Host "  [OK] Reactivat: $($e.Nume)" -ForegroundColor Green
+            Write-Host "  [OK] Element reactivat: $($e.Nume)" -ForegroundColor Green
         }
         catch { Write-Host "  [EROARE] $($e.Nume): $($_.Exception.Message)" -ForegroundColor Red }
     }
 }
 
+# ================= 2. APLICATII INSTALATE =================
 function Get-Apps {
     Get-ItemProperty "$HKLM\$CV\Uninstall\*", "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*", "HKCU:\$CV\Uninstall\*" -ErrorAction SilentlyContinue |
         Where-Object { $_.DisplayName -and $_.UninstallString -and !$_.SystemComponent -and !$_.ReleaseType -and !$_.ParentKeyName -and $_.DisplayName -notmatch '^(KB\d{6,}|Update for|Security Update|Hotfix)' } |
@@ -201,14 +239,14 @@ function Uninstall-App($x, $q) {
         $f, $r = Split-Cmd $c
         if ($q -and !$x.Q) {
             if ($f -match 'unins\d+\.exe$') { $r = "$r /VERYSILENT /SUPPRESSMSGBOXES /NORESTART".Trim() }
-            elseif ($IsSys) { Write-Host '  [!] Nu are dezinstalare silentioasa; sub SYSTEM fereastra ar fi invizibila - trec la eliminare fortata.' -ForegroundColor Yellow; Remove-AppForced $x | Out-Null; return }
-            else { Write-Host '  [!] Nu are dezinstalare silentioasa; pornesc interfata grafica.' -ForegroundColor Yellow }
+            elseif ($IsSys) { Write-Host '  [ATENTIE] Dezinstalarea silentioasa nu este disponibila, iar sub SYSTEM interfata grafica nu este vizibila. Se continua cu eliminarea fortata.' -ForegroundColor Yellow; Remove-AppForced $x | Out-Null; return }
+            else { Write-Host '  [ATENTIE] Dezinstalarea silentioasa nu este disponibila; se deschide interfata grafica.' -ForegroundColor Yellow }
         }
     }
     Write-Host "  -> $f $r" -ForegroundColor DarkGray
     $p = [Diagnostics.Process]::Start($f, $r); $p.WaitForExit(); $p.ExitCode
 }
-# ================= ELIMINARE FORTATA (aplicatii fara dezinstalare silentioasa, sub SYSTEM) =================
+# --- eliminare fortata (aplicatii fara dezinstalare silentioasa, sub SYSTEM) ---
 function Write-Log($m) { Write-Host "    - $m" -ForegroundColor DarkGray }
 function Invoke-Step([scriptblock]$b) { try { & $b } catch { Write-Log "[eroare] $($_.Exception.Message)" } }
 function Test-Shared($p, $x) { @($script:AllApps | Where-Object { $_.Key -ne $x.Key -and $_.Dir -and (Test-In $_.Dir $p) }).Count -gt 0 }
@@ -231,18 +269,19 @@ function Clear-PathVar($k, $d) {
     $key = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue; if (!$key) { return }
     $all = @("$($key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames))" -split ';' | Where-Object { $_ })
     $keep = @($all | Where-Object { !(Test-In $_ $d) })
-    if ($keep.Count -lt $all.Count) { New-ItemProperty -LiteralPath $k -Name Path -Value ($keep -join ';') -PropertyType ExpandString -Force | Out-Null; Write-Log "PATH curatat: $k" }
+    if ($keep.Count -lt $all.Count) { New-ItemProperty -LiteralPath $k -Name Path -Value ($keep -join ';') -PropertyType ExpandString -Force | Out-Null; Write-Log "Variabila PATH actualizata: $k" }
 }
 # sterge un folder; ce e blocat se programeaza pentru stergere la repornire
 function Remove-Dir($p) {
     if (!(Test-Path -LiteralPath $p)) { return }
-    try { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction Stop } catch { }
-    if (Test-Path -LiteralPath $p) { cmd /c "rd /s /q `"$p`" >nul 2>&1" }
+    # "rd" nu urmareste jonctiunile, spre deosebire de Remove-Item -Recurse din versiunile vechi de PowerShell
+    if (Test-Path -LiteralPath $p -PathType Leaf) { try { Remove-Item -LiteralPath $p -Force -ErrorAction Stop } catch { } }
+    else { cmd /c "rd /s /q `"$p`" >nul 2>&1" }
     if (Test-Path -LiteralPath $p) {
         if (!('AM.Win' -as [type])) { Add-Type -Namespace AM -Name Win -MemberDefinition '[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool MoveFileEx(string a, string b, int f);' }
-        $all = @(Get-ChildItem -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { $_.FullName }) + $p
+        $all = @(Get-Files $p | Sort-Object { $_.FullName.Length } -Descending | ForEach-Object { $_.FullName }) + $p
         foreach ($i in $all) { [void][AM.Win]::MoveFileEx($i, $null, 4) }
-        $script:NeedReboot = $true; Write-Log "Blocat, se sterge la repornire: $p"
+        $script:NeedReboot = $true; Write-Log "In uz, programat pentru stergere la repornire: $p"
     }
     else { Write-Log "Sters: $p" }
 }
@@ -262,10 +301,10 @@ function Get-Names($x) {
 }
 function Remove-AppForced($x) {
     $d = $x.Dir
-    if ($d -and (Test-Shared $d $x)) { Write-Host "  [!] $d contine si alte aplicatii instalate - folderul NU va fi sters." -ForegroundColor Yellow; $d = $null }
-    Write-Host '  Eliminare FORTATA: procese, servicii, taskuri, scurtaturi, fisiere si urmele din registru.' -ForegroundColor Yellow
-    Write-Host "  Folder: $(if ($d) { $d } else { '(nedeterminat - curat doar registrul si resturile dupa nume)' })" -ForegroundColor Yellow
-    if (!(Ask '  Confirmi eliminarea fortata?')) { return }
+    if ($d -and (Test-Shared $d $x)) { Write-Host "  [ATENTIE] Folderul $d contine si alte aplicatii instalate si NU va fi sters." -ForegroundColor Yellow; $d = $null }
+    Write-Host '  ELIMINARE FORTATA (ireversibila): procese, servicii, sarcini programate, comenzi rapide, fisiere si date din registru.' -ForegroundColor Yellow
+    Write-Host "  Folder: $(if ($d) { $d } else { '(nedeterminat - se curata doar registrul si datele reziduale, dupa nume)' })" -ForegroundColor Yellow
+    if (!(Ask '  Confirmati eliminarea fortata?')) { return }
     $prof = @(Get-Profiles); $hku = @($prof | ForEach-Object { $_.Root })
     $cvs = @("$HKLM\$CV", "$HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\CurrentVersion") + @($hku | ForEach-Object { "$_\$CV" })
     $sm = @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs") + @($prof | ForEach-Object { "$($_.Dir)\AppData\Roaming\Microsoft\Windows\Start Menu\Programs" })
@@ -284,14 +323,14 @@ function Remove-AppForced($x) {
             }
             Start-Sleep -Seconds 2
         }
-        # 3. taskuri programate
+        # 3. sarcini programate
         Invoke-Step {
             $ts = New-Object -ComObject Schedule.Service; $ts.Connect()
             foreach ($t in @(Get-Tasks $ts.GetFolder('\'))) {
                 try {
                     if (@($t.Definition.Actions | Where-Object { $_.Type -eq 0 -and (Test-Has $_.Path $d) }).Count) {
                         $pf = Split-Path $t.Path -Parent; if (!$pf) { $pf = '\' }
-                        $ts.GetFolder($pf).DeleteTask($t.Name, 0); Write-Log "Task sters: $($t.Path)"
+                        $ts.GetFolder($pf).DeleteTask($t.Name, 0); Write-Log "Sarcina programata stearsa: $($t.Path)"
                     }
                 } catch { }
             }
@@ -303,7 +342,7 @@ function Remove-AppForced($x) {
             foreach ($l in @($lnk | Where-Object { !$_.PSIsContainer -and $_.Extension -eq '.lnk' })) {
                 $t = ''; try { $t = $Sh.CreateShortcut($l.FullName).TargetPath } catch { }
                 if ($t -and (Test-In $t $d)) {
-                    Remove-Item -LiteralPath $l.FullName -Force; Write-Log "Scurtatura: $($l.FullName)"
+                    Remove-Item -LiteralPath $l.FullName -Force; Write-Log "Comanda rapida stearsa: $($l.FullName)"
                     $pd = $l.DirectoryName
                     if ($sm -notcontains $pd -and $pd -match '\\Start Menu\\Programs\\' -and $pd -notmatch '\\Startup$' -and !@(Get-ChildItem -LiteralPath $pd -Force -ErrorAction SilentlyContinue).Count) { Remove-Item -LiteralPath $pd -Force }
                 }
@@ -335,7 +374,7 @@ function Remove-AppForced($x) {
         }
         # 8. obiecte COM inregistrate din folderul aplicatiei (scanare CLSID, dureaza cateva secunde)
         Invoke-Step {
-            Write-Log 'Scanez CLSID...'
+            Write-Log 'Se scaneaza inregistrarile COM (CLSID)...'
             $dd = "$d\"
             foreach ($cp in 'SOFTWARE\Classes\CLSID', 'SOFTWARE\Classes\Wow6432Node\CLSID') {
                 $ck = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey($cp); if (!$ck) { continue }
@@ -353,7 +392,7 @@ function Remove-AppForced($x) {
         Invoke-Step { Remove-Dir $d }
     }
     # 10. intrarea din Uninstall
-    Invoke-Step { if ($x.Key -and (Test-Path -LiteralPath $x.Key)) { Remove-Item -LiteralPath $x.Key -Recurse -Force; Write-Log 'Intrarea de dezinstalare stearsa.' } }
+    Invoke-Step { if ($x.Key -and (Test-Path -LiteralPath $x.Key)) { Remove-Item -LiteralPath $x.Key -Recurse -Force; Write-Log 'Inregistrarea de dezinstalare a fost stearsa.' } }
     # 11. resturi dupa nume: chei Software\[Producator\]Nume (HKLM, Wow6432Node, toti utilizatorii)
     $nm = Get-Names $x
     Invoke-Step {
@@ -381,36 +420,36 @@ function Remove-AppForced($x) {
         }
         foreach ($s in $sm) { foreach ($n in $nm.N) { if (Test-Path -LiteralPath "$s\$n" -PathType Container) { Remove-Dir "$s\$n" } } }
     }
-    Write-Host "  [OK] Eliminat fortat: $($x.Nume)" -ForegroundColor Green
+    Write-Host "  [OK] Eliminare fortata finalizata: $($x.Nume)" -ForegroundColor Green
 }
 
 function Invoke-Apps {
-    $flt = Read-Host 'Filtru nume/producator (Enter = toate)'
+    $flt = Read-Host 'Filtru dupa nume sau producator (Enter = toate)'
     $script:AllApps = @(Get-Apps); $script:NeedReboot = $false
     $a = @($script:AllApps | Where-Object { !$flt -or $_.Nume -like "*$flt*" -or $_.Prod -like "*$flt*" })
-    if (!$a) { Write-Host 'Niciun rezultat.' -ForegroundColor Yellow; return }
+    if (!$a) { Write-Host 'Nu a fost gasita nicio aplicatie.' -ForegroundColor Yellow; return }
     $f = "{0,3} {1,-50} {2,-16} {3,10} {4}"
-    Write-Host ($f -f '#', 'Aplicatie', 'Versiune', 'Marime', 'Producator') -ForegroundColor White
+    Write-Host ($f -f '#', 'Aplicatie', 'Versiune', 'Dimensiune', 'Producator') -ForegroundColor White
     for ($i = 0; $i -lt $a.Count; $i++) {
         $x = $a[$i]
         $m = $(if ($x.MB -lt 0) { 'n/a' } elseif ($x.MB -ge 1024) { '{0:N2} GB' -f ($x.MB / 1024) } else { '{0:N1} MB' -f $x.MB })
         Write-Host ($f -f ($i + 1), (Cut $x.Nume 50), (Cut $x.Ver 16), $m, (Cut $x.Prod 30))
     }
-    Write-Host ("`nTotal: {0} aplicatii, {1:N1} GB raportati" -f $a.Count, (($a | Where-Object { $_.MB -gt 0 } | Measure-Object MB -Sum).Sum / 1024)) -ForegroundColor DarkGray
-    $idx = @(Get-Sel (Read-Host 'Numere de dezinstalat (Enter = inapoi)') $a.Count)
+    Write-Host ("`nTotal: {0} aplicatii, {1:N1} GB (dimensiune raportata)" -f $a.Count, (($a | Where-Object { $_.MB -gt 0 } | Measure-Object MB -Sum).Sum / 1024)) -ForegroundColor DarkGray
+    $idx = @(Get-Sel (Read-Host 'Aplicatii de dezinstalat (Enter = inapoi)') $a.Count)
     if (!$idx) { return }
     $idx | ForEach-Object { Write-Host "  [$_] $($a[$_ - 1].Nume) $($a[$_ - 1].Ver)" -ForegroundColor Yellow }
-    if (!(Ask 'Confirmi dezinstalarea?')) { return }
-    $q = $IsSys -or (Ask 'Mod silentios?')
+    if (!(Ask 'Confirmati dezinstalarea?')) { return }
+    $q = $IsSys -or (Ask 'Utilizati modul silentios?')
     foreach ($i in $idx) {
-        $x = $a[$i - 1]; Write-Host "Dezinstalez: $($x.Nume)" -ForegroundColor Cyan
+        $x = $a[$i - 1]; Write-Host "Se dezinstaleaza: $($x.Nume)" -ForegroundColor Cyan
         try {
             $rc = Uninstall-App $x $q
-            if ($null -ne $rc) { $m = $ExitMsg[[int]$rc]; if (!$m) { $m = "[!] Cod de iesire: $rc" }; Write-Host "  $m" -ForegroundColor $(if (0, 3010 -contains $rc) { 'Green' } else { 'Yellow' }) }
+            if ($null -ne $rc) { $m = $ExitMsg[[int]$rc]; if (!$m) { $m = "[ATENTIE] Cod de iesire: $rc" }; Write-Host "  $m" -ForegroundColor $(if (0, 1641, 3010 -contains $rc) { 'Green' } else { 'Yellow' }) }
         }
         catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
     }
-    if ($script:NeedReboot) { Write-Host '[!] Unele fisiere erau blocate - vor fi sterse la urmatoarea repornire.' -ForegroundColor Yellow }
+    if ($script:NeedReboot) { Write-Host '[ATENTIE] Unele fisiere sunt in uz si vor fi sterse la urmatoarea repornire.' -ForegroundColor Yellow }
 }
 
 # ================= 4. EXTENSII BROWSERE =================
@@ -510,10 +549,10 @@ function Stop-Browsers($defs) {
     if (!$ex.Count) { return }
     $run = @(Get-Process -Name $ex -ErrorAction SilentlyContinue)
     if (!$run.Count) { return }
-    if (Ask "Browsere deschise: $(@($run | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', '). Le inchid fortat? (taburile nesalvate se pot pierde)") {
+    if (Ask "Browsere in executie: $(@($run | ForEach-Object { $_.ProcessName } | Sort-Object -Unique) -join ', '). Permiteti inchiderea fortata? (datele nesalvate se pot pierde)") {
         $run | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
     }
-    else { Write-Host '  [!] Fisierele browserelor deschise pot ramane blocate sau pot fi rescrise de browser.' -ForegroundColor Yellow }
+    else { Write-Host '  [ATENTIE] Fisierele browserelor deschise pot ramane blocate sau pot fi rescrise de browser.' -ForegroundColor Yellow }
 }
 function Remove-Ext($x, $blk, $prof) {
     $b = $x.Def; $id = $x.Id; $hku = @($prof | ForEach-Object { $_.Root })
@@ -521,16 +560,16 @@ function Remove-Ext($x, $blk, $prof) {
         foreach ($r in @($HKLM) + $hku) {
             $k = "$r\SOFTWARE\Policies\$($b.Pol)\ExtensionInstallForcelist"
             $key = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
-            if ($key) { foreach ($v in @($key.GetValueNames())) { if (("$($key.GetValue($v))" -split ';')[0].Trim() -eq $id) { Remove-RegValue $k $v; Write-Log "Scos din ExtensionInstallForcelist: $k" } } }
+            if ($key) { foreach ($v in @($key.GetValueNames())) { if (("$($key.GetValue($v))" -split ';')[0].Trim() -eq $id) { Remove-RegValue $k $v; Write-Log "Eliminat din ExtensionInstallForcelist: $k" } } }
         }
         if ($blk) { Add-BlockList $b $id }
     }
-    if ($b.Ext) {
+    if ($b.Ext -and $id) {
         foreach ($k in @("$HKLM\SOFTWARE\$($b.Ext)\$id", "$HKLM\SOFTWARE\Wow6432Node\$($b.Ext)\$id") + @($hku | ForEach-Object { "$_\Software\$($b.Ext)\$id" })) {
             if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Recurse -Force; Write-Log "Registru: $k" }
         }
     }
-    if (!$x.PDir) { return }
+    if (!$x.PDir -or !$id) { return }   # un ID gol ar indica spre folderul tuturor extensiilor
     $p = $x.PDir
     if ($b.Ff) { $del = @("$p\extensions\$id.xpi", "$p\extensions\$id", "$p\browser-extension-data\$id"); if ($x.Path -and (Test-In $x.Path $p)) { $del += $x.Path } }
     else {
@@ -551,9 +590,9 @@ function Invoke-BlockList($it) {
     })
     if (!$L) { Write-Host 'Nu exista extensii blocate prin politica.' -ForegroundColor Yellow; return }
     for ($i = 0; $i -lt $L.Count; $i++) { Write-Host ("{0,3} {1,-9} {2,-34} {3}" -f ($i + 1), $L[$i].Br, $L[$i].Id, (Cut $L[$i].Nume 40)) }
-    foreach ($n in @(Get-Sel (Read-Host 'Numere de deblocat (Enter = inapoi)') $L.Count)) {
+    foreach ($n in @(Get-Sel (Read-Host 'Extensii de deblocat (Enter = inapoi)') $L.Count)) {
         $e = $L[$n - 1]
-        try { Remove-RegValue $e.K $e.V; Write-Host "  [OK] Deblocat: $($e.Br) $($e.Id)" -ForegroundColor Green } catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
+        try { Remove-RegValue $e.K $e.V; Write-Host "  [OK] Extensie deblocata: $($e.Br) $($e.Id)" -ForegroundColor Green } catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
     }
 }
 function Invoke-Browsers {
@@ -569,10 +608,10 @@ function Invoke-Browsers {
         }
     }
     foreach ($f in $fl) {
-        if (!@($it | Where-Object { $_.Br -eq $f.Br -and $_.Id -eq $f.Id }).Count) { $e = New-Ext $f.Def 'POLITICA' '-' $f.Id '(impusa prin politica, inca neinstalata)' '' $null $null; $e.Pol = $true; [void]$it.Add($e) }
+        if (!@($it | Where-Object { $_.Br -eq $f.Br -and $_.Id -eq $f.Id }).Count) { $e = New-Ext $f.Def 'POLITICA' '-' $f.Id '(impusa prin politica, neinstalata)' '' $null $null; $e.Pol = $true; [void]$it.Add($e) }
     }
     $it = @($it | Sort-Object Br, U, Prof, Nume)
-    if (!$it) { Write-Host 'Nu am gasit extensii in browsere.' -ForegroundColor Yellow; Invoke-BlockList @(); return }
+    if (!$it) { Write-Host 'Nu au fost identificate extensii de browser.' -ForegroundColor Yellow; Invoke-BlockList @(); return }
     $f = "{0,3} {1,-9} {2,-14} {3,-11} {4,-40} {5,-13} {6}"
     Write-Host ($f -f '#', 'Browser', 'Utilizator', 'Profil', 'Extensie', 'Versiune', 'ID') -ForegroundColor White
     for ($i = 0; $i -lt $it.Count; $i++) {
@@ -580,22 +619,22 @@ function Invoke-Browsers {
         Write-Host ($f -f ($i + 1), $x.Br, (Cut $x.U 14), (Cut $x.Prof 11), (Cut "$(if ($x.Pol) { '[POL] ' })$($x.Nume)" 40), (Cut $x.Ver 13), $x.Id) -ForegroundColor $(if ($x.Pol) { 'Yellow' } else { 'Gray' })
     }
     Write-Host "`nTotal: $($it.Count) extensii. [POL] = impusa prin politica (ExtensionInstallForcelist)." -ForegroundColor DarkGray
-    $s = "$(Read-Host 'Numere de eliminat (ex: 3 | 1,4 | 2-6; B = extensii blocate prin politica; Enter = inapoi)')".Trim()
+    $s = "$(Read-Host 'Extensii de eliminat (ex.: 3 | 1,4 | 2-6; B = extensii blocate prin politica; Enter = inapoi)')".Trim()
     if ($s -match '^[bB]$') { Invoke-BlockList $it; return }
     $idx = @(Get-Sel $s $it.Count)
     if (!$idx) { return }
     $xs = @($idx | ForEach-Object { $it[$_ - 1] })
     $xs | ForEach-Object { Write-Host "  $($_.Br) / $($_.U) / $($_.Prof): $($_.Nume) [$($_.Id)]" -ForegroundColor Yellow }
-    if (!(Ask 'Confirmi eliminarea?')) { return }
+    if (!(Ask 'Confirmati eliminarea?')) { return }
     $blk = $false
-    if (@($xs | Where-Object { $_.Def.Pol }).Count) { $blk = Ask 'Blochez si reinstalarea prin politica? (recomandat: altfel Chrome/Edge le pot reinstala din magazin)' }
+    if (@($xs | Where-Object { $_.Def.Pol }).Count) { $blk = Ask 'Blocati reinstalarea prin politica? (recomandat; altfel, Chrome/Edge le pot reinstala din magazin)' }
     Stop-Browsers @($xs | ForEach-Object { $_.Def })
     foreach ($x in $xs) {
-        Write-Host "Elimin: $($x.Nume) ($($x.Br))" -ForegroundColor Cyan
-        try { Remove-Ext $x $blk $prof; Write-Host '  [OK]' -ForegroundColor Green } catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
+        Write-Host "Se elimina: $($x.Nume) ($($x.Br))" -ForegroundColor Cyan
+        try { Remove-Ext $x $blk $prof; Write-Host '  [OK] Extensie eliminata.' -ForegroundColor Green } catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
     }
-    Write-Host 'Nota: la urmatoarea pornire browserul isi curata singur intrarile extensiilor sterse.' -ForegroundColor DarkGray
-    if (@($xs | Where-Object { !$_.Def.Pol }).Count) { Write-Host '      Opera/Vivaldi/Yandex/Firefox nu au blocare prin politica aici - extensia poate fi reinstalata de utilizator.' -ForegroundColor DarkGray }
+    Write-Host 'Nota: la urmatoarea pornire browserul elimina automat referintele la extensiile sterse.' -ForegroundColor DarkGray
+    if (@($xs | Where-Object { !$_.Def.Pol }).Count) { Write-Host '      Opera/Vivaldi/Yandex/Firefox nu sunt acoperite de blocarea prin politica; utilizatorul poate reinstala extensia.' -ForegroundColor DarkGray }
 }
 
 # ================= 5. CURATARE =================
@@ -653,43 +692,43 @@ function Get-CleanTargets($prof) {
     $old = @(@(Get-ChildItem -LiteralPath $env:windir -Force -ErrorAction SilentlyContinue) + @(Get-ChildItem -LiteralPath (Get-SysPath '') -Force -ErrorAction SilentlyContinue) |
              Where-Object { $_.PSIsContainer -and $_.Name -match '^(SoftwareDistribution|catroot2)\.old_' } | ForEach-Object { $_.FullName })
     @(
-        New-Target 'TEMP Windows (C:\Windows\Temp)' @("$env:windir\Temp") -1
-        New-Target 'TEMP utilizatori (toate profilurile)' $ut -1
+        New-Target 'Fisiere temporare Windows (C:\Windows\Temp)' @("$env:windir\Temp") -1
+        New-Target 'Fisiere temporare utilizatori (toate profilurile)' $ut -1
         New-Target 'Cache browsere (Chrome, Edge, Firefox, Opera...)' $bc 0 $null $true
         New-Target 'Cache Windows Update (Download)' @("$env:windir\SoftwareDistribution\Download") 0 @('wuauserv', 'bits')
         New-Target 'Cache Delivery Optimization' @("$env:windir\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache", "$env:windir\SoftwareDistribution\DeliveryOptimization") 0 @('dosvc')
         New-Target 'Rapoarte de erori (WER) si dump-uri de memorie' $wer 0
-        New-Target 'Cos de gunoi (toate discurile, toti utilizatorii)' $rb 0
-        New-Target 'Jurnale Windows (CBS, DISM) mai vechi de 30 zile' @("$env:windir\Logs\CBS", "$env:windir\Logs\DISM") 30
-        New-Target 'Copii vechi dupa resetarea Windows Update (*.old_*)' $old 0 $null $false $true
+        New-Target 'Cos de reciclare (toate discurile, toti utilizatorii)' $rb 0
+        New-Target 'Jurnale Windows (CBS, DISM) mai vechi de 30 de zile' @("$env:windir\Logs\CBS", "$env:windir\Logs\DISM") 30
+        New-Target 'Copii ramase dupa resetarea Windows Update (*.old_*)' $old 0 $null $false $true
     )
 }
 function Invoke-Clean {
     $prof = @(Get-Profiles)
-    Write-Host 'Calculez spatiul ocupat...' -ForegroundColor DarkGray
+    Write-Host 'Se calculeaza spatiul ocupat...' -ForegroundColor DarkGray
     $t = @(Get-CleanTargets $prof)
     $f = "{0,3} {1,-55} {2,12}"
-    Write-Host ($f -f '#', 'Ce se curata', 'Marime') -ForegroundColor White
+    Write-Host ($f -f '#', 'Categorie', 'Dimensiune') -ForegroundColor White
     for ($i = 0; $i -lt $t.Count; $i++) { $t[$i].Size = Get-PathSize $t[$i].P; Write-Host ($f -f ($i + 1), $t[$i].N, (Format-Size $t[$i].Size)) }
     Write-Host ("`nTotal: {0}" -f (Format-Size (($t | Measure-Object Size -Sum).Sum))) -ForegroundColor DarkGray
-    $s = "$(Read-Host 'Numere de curatat (ex: 1,2,5 | 1-4 | A = toate; Enter = inapoi)')".Trim()
+    $s = "$(Read-Host 'Categorii de curatat (ex.: 1,2,5 | 1-4 | A = toate; Enter = inapoi)')".Trim()
     $idx = @(if ($s -match '^[aA]$') { 1..$t.Count } else { Get-Sel $s $t.Count })
     if (!$idx) { return }
     $days = 1
-    if (@($idx | Where-Object { $t[$_ - 1].D -lt 0 }).Count) { $r = "$(Read-Host 'TEMP: sterg doar fisierele mai vechi de cate zile? (Enter = 1, 0 = toate)')".Trim(); if ($r -match '^\d+$') { $days = [int]$r } }
+    if (@($idx | Where-Object { $t[$_ - 1].D -lt 0 }).Count) { $r = "$(Read-Host 'TEMP: vechimea minima a fisierelor sterse, in zile (Enter = 1, 0 = toate)')".Trim(); if ($r -match '^\d+$') { $days = [int]$r } }
     if (@($idx | Where-Object { $t[$_ - 1].Br }).Count) { Stop-Browsers $Browsers }
     $tot = [long]0
     foreach ($i in $idx) {
-        $x = $t[$i - 1]; Write-Host "Curat: $($x.N)" -ForegroundColor Cyan
+        $x = $t[$i - 1]; Write-Host "Se curata: $($x.N)" -ForegroundColor Cyan
         $st = @(foreach ($sv in $x.Svc) { $g = Get-Service -Name $sv -ErrorAction SilentlyContinue; if ($g -and $g.Status -eq 'Running') { try { Stop-Service -Name $sv -Force -ErrorAction Stop; $sv } catch { } } })
         try {
             $r = Clear-Paths $x.P $(if ($x.D -lt 0) { $days } else { $x.D }) $x.Rm; $tot += $r.B
-            Write-Host ("  [OK] Eliberat {0} ({1} fisiere sterse, {2} blocate/sarite)" -f (Format-Size $r.B), $r.N, $r.E) -ForegroundColor Green
+            Write-Host ("  [OK] Spatiu eliberat: {0} ({1} fisiere sterse, {2} omise)" -f (Format-Size $r.B), $r.N, $r.E) -ForegroundColor Green
         }
         catch { Write-Host "  [EROARE] $($_.Exception.Message)" -ForegroundColor Red }
-        foreach ($sv in $st) { try { Start-Service -Name $sv -ErrorAction Stop } catch { Write-Log "Nu am putut reporni serviciul $sv" } }
+        foreach ($sv in $st) { try { Start-Service -Name $sv -ErrorAction Stop } catch { Write-Log "[eroare] Serviciul nu a putut fi repornit: $sv" } }
     }
-    Write-Host ("`nTotal eliberat: {0}" -f (Format-Size $tot)) -ForegroundColor Cyan
+    Write-Host ("`nSpatiu total eliberat: {0}" -f (Format-Size $tot)) -ForegroundColor Cyan
 }
 
 # ================= 6. MENTENANTA / UTILITARE =================
@@ -722,11 +761,11 @@ function Show-SysInfo {
     Show-Row 'Calculator' "$($cs.Name)  ($(if ($cs.PartOfDomain) { "domeniu $($cs.Domain)" } else { "grup de lucru $($cs.Workgroup)" }))"
     Show-Row 'Utilizator conectat' "$($cs.UserName)"
     Show-Row 'Model' "$($cs.Manufacturer) $($cs.Model)"
-    Show-Row 'Serie / BIOS' "$($bi.SerialNumber) / $($bi.SMBIOSBIOSVersion)"
+    Show-Row 'Numar serie / BIOS' "$($bi.SerialNumber) / $($bi.SMBIOSBIOSVersion)"
     Show-Row 'Sistem de operare' "$($os.Caption) $($os.OSArchitecture)"
     Show-Row 'Versiune' $ver
     Show-Row 'Instalat la' ($os.ConvertToDateTime($os.InstallDate).ToString('dd.MM.yyyy'))
-    Show-Row 'Pornit la' ('{0:dd.MM.yyyy HH:mm}  (de {1}z {2}h {3}m)' -f $boot, $up.Days, $up.Hours, $up.Minutes)
+    Show-Row 'Pornit la' ('{0:dd.MM.yyyy HH:mm}  (de {1} z {2} h {3} min)' -f $boot, $up.Days, $up.Hours, $up.Minutes)
     Show-Row 'Procesor' (("$($cpu.Name)" -replace '\s+', ' ').Trim())
     Show-Row 'Memorie RAM' ('{0:N1} GB total, {1:N1} GB liber' -f ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB))
     foreach ($d in @(Get-WmiObject Win32_LogicalDisk -Filter 'DriveType=3')) {
@@ -742,23 +781,23 @@ function Show-SysInfo {
         if ($hf.Count) { Show-Row 'Ultima actualizare' "$($hf[0].HotFixID) ($($hf[0].InstalledOn))" }
     } catch { }
     $pr = @(Get-PendingReboot)
-    if ($pr) { Write-Host ("  {0,-20} DA ({1})" -f 'Necesita repornire', ($pr -join ', ')) -ForegroundColor Yellow } else { Show-Row 'Necesita repornire' 'nu' }
+    if ($pr) { Write-Host ("  {0,-20} DA ({1})" -f 'Repornire necesara', ($pr -join ', ')) -ForegroundColor Yellow } else { Show-Row 'Repornire necesara' 'nu' }
 }
 function Invoke-Services {
     $s = @(Get-WmiObject Win32_Service -Filter "StartMode='Auto' AND State<>'Running'" | Sort-Object DisplayName)
-    if (!$s) { Write-Host 'Toate serviciile cu pornire automata ruleaza.' -ForegroundColor Green; return }
+    if (!$s) { Write-Host 'Toate serviciile cu pornire automata sunt in executie.' -ForegroundColor Green; return }
     for ($i = 0; $i -lt $s.Count; $i++) { Write-Host ("{0,3} {1,-45} {2,-28} {3}" -f ($i + 1), (Cut $s[$i].DisplayName 45), (Cut $s[$i].Name 28), $s[$i].State) }
-    Write-Host 'Nota: unele servicii (pornire intarziata / la cerere) se opresc singure - e normal.' -ForegroundColor DarkGray
-    foreach ($n in @(Get-Sel (Read-Host 'Numere de pornit (Enter = inapoi)') $s.Count)) {
+    Write-Host 'Nota: unele servicii (pornire intarziata / la cerere) se opresc automat; comportamentul este normal.' -ForegroundColor DarkGray
+    foreach ($n in @(Get-Sel (Read-Host 'Servicii de pornit (Enter = inapoi)') $s.Count)) {
         $x = $s[$n - 1]
-        try { Start-Service -Name $x.Name -ErrorAction Stop; Write-Host "  [OK] Pornit: $($x.DisplayName)" -ForegroundColor Green } catch { Write-Host "  [EROARE] $($x.DisplayName): $($_.Exception.Message)" -ForegroundColor Red }
+        try { Start-Service -Name $x.Name -ErrorAction Stop; Write-Host "  [OK] Serviciu pornit: $($x.DisplayName)" -ForegroundColor Green } catch { Write-Host "  [EROARE] $($x.DisplayName): $($_.Exception.Message)" -ForegroundColor Red }
     }
 }
 function Show-Events {
-    $h = 24; $r = "$(Read-Host 'Cate ore in urma? (Enter = 24)')".Trim(); if ($r -match '^\d+$') { $h = [int]$r }
+    $h = 24; $r = "$(Read-Host 'Intervalul analizat, in ore (Enter = 24)')".Trim(); if ($r -match '^\d+$') { $h = [int]$r }
     $since = (Get-Date).AddHours(-$h)
     $ev = @(foreach ($l in 'System', 'Application') { Get-EventLog -LogName $l -EntryType Error -After $since -ErrorAction SilentlyContinue | ForEach-Object { New-Obj @{ L = $l; T = $_.TimeGenerated; S = $_.Source; Id = $_.EventID; M = $_.Message } } })
-    if (!$ev) { Write-Host "Nicio eroare in System/Application in ultimele $h ore." -ForegroundColor Green; return }
+    if (!$ev) { Write-Host "Nu exista erori in jurnalele System/Application din ultimele $h ore." -ForegroundColor Green; return }
     Write-Host ("{0,5} {1,-11} {2,-28} {3,6} {4,-11} {5}" -f 'Nr', 'Jurnal', 'Sursa', 'ID', 'Ultima', 'Mesaj') -ForegroundColor White
     foreach ($g in @($ev | Group-Object L, S, Id | Sort-Object Count -Descending | Select-Object -First 40)) {
         $last = @($g.Group | Sort-Object T -Descending)[0]
@@ -768,17 +807,17 @@ function Show-Events {
 }
 function Invoke-Chk {
     $dl = "$(Read-Host 'Disc (Enter = C)')".Trim().TrimEnd(':'); if (!$dl) { $dl = 'C' }
-    if ($dl -notmatch '^[A-Za-z]$') { Write-Host 'Litera invalida.' -ForegroundColor Yellow; return }
+    if ($dl -notmatch '^[A-Za-z]$') { Write-Host 'Litera de unitate invalida.' -ForegroundColor Yellow; return }
     Invoke-Native (Get-SysPath 'chkdsk.exe') $(if (Test-Win8) { @("$($dl):", '/scan') } else { @("$($dl):") })
-    if (Ask "Programez verificare completa (chkdsk /f) a discului $($dl): la urmatoarea repornire?") { Invoke-Native (Get-SysPath 'fsutil.exe') @('dirty', 'set', "$($dl):") }
+    if (Ask "Programati verificarea completa (chkdsk /f) a discului $($dl): la urmatoarea repornire?") { Invoke-Native (Get-SysPath 'fsutil.exe') @('dirty', 'set', "$($dl):") }
 }
 function Reset-Net {
     Invoke-Native (Get-SysPath 'ipconfig.exe') @('/flushdns')
     Invoke-Native (Get-SysPath 'ipconfig.exe') @('/registerdns')
-    if (Ask 'Resetez si Winsock + TCP/IP? (necesita repornire)') {
+    if (Ask 'Resetati si Winsock + TCP/IP? (necesita repornire)') {
         Invoke-Native (Get-SysPath 'netsh.exe') @('winsock', 'reset')
         Invoke-Native (Get-SysPath 'netsh.exe') @('int', 'ip', 'reset')
-        Write-Host '[!] Reporniti calculatorul pentru a finaliza resetarea retelei.' -ForegroundColor Yellow
+        Write-Host '[ATENTIE] Reporniti calculatorul pentru a finaliza resetarea retelei.' -ForegroundColor Yellow
     }
 }
 function Reset-Spooler {
@@ -786,30 +825,30 @@ function Reset-Spooler {
     $n = 0
     foreach ($f in @(Get-ChildItem -LiteralPath "$env:windir\System32\spool\PRINTERS" -Force -ErrorAction SilentlyContinue)) { try { Remove-Item -LiteralPath $f.FullName -Recurse -Force -ErrorAction Stop; $n++ } catch { } }
     Start-Service -Name Spooler
-    Write-Host "[OK] Spooler repornit, $n fisiere din coada de imprimare sterse." -ForegroundColor Green
+    Write-Host "[OK] Serviciul de imprimare a fost repornit; fisiere sterse din coada: $n." -ForegroundColor Green
 }
 function Reset-WU {
-    if (!(Ask 'Opresc serviciile Windows Update si redenumesc SoftwareDistribution si catroot2?')) { return }
-    foreach ($s in 'wuauserv', 'bits', 'cryptsvc', 'msiserver') { try { Stop-Service -Name $s -Force -ErrorAction Stop; Write-Log "Oprit: $s" } catch { Write-Log "Nu am putut opri $s" } }
+    if (!(Ask 'Confirmati oprirea serviciilor Windows Update si redenumirea SoftwareDistribution si catroot2?')) { return }
+    foreach ($s in 'wuauserv', 'bits', 'cryptsvc', 'msiserver') { try { Stop-Service -Name $s -Force -ErrorAction Stop; Write-Log "Serviciu oprit: $s" } catch { Write-Log "[eroare] Serviciul nu a putut fi oprit: $s" } }
     $ts = Get-Date -Format 'yyyyMMddHHmmss'
     foreach ($p in "$env:windir\SoftwareDistribution", (Get-SysPath 'catroot2')) {
         if (Test-Path -LiteralPath $p) { try { [IO.Directory]::Move($p, "$p.old_$ts"); Write-Log "Redenumit: $p -> $p.old_$ts" } catch { Write-Log "[eroare] $p : $($_.Exception.Message)" } }
     }
-    foreach ($s in 'cryptsvc', 'bits', 'wuauserv') { try { Start-Service -Name $s -ErrorAction Stop; Write-Log "Pornit: $s" } catch { Write-Log "Nu am putut porni $s" } }
-    Write-Host '[OK] Componente Windows Update resetate. Copiile .old_* se pot sterge din modulul Curatare.' -ForegroundColor Green
+    foreach ($s in 'cryptsvc', 'bits', 'wuauserv') { try { Start-Service -Name $s -ErrorAction Stop; Write-Log "Serviciu pornit: $s" } catch { Write-Log "[eroare] Serviciul nu a putut fi pornit: $s" } }
+    Write-Host '[OK] Componentele Windows Update au fost resetate. Copiile .old_* se pot sterge din modulul Curatare.' -ForegroundColor Green
 }
 function Invoke-Reboot {
     $r = "$(Read-Host 'Minute pana la repornire (A = anuleaza repornirea programata; Enter = inapoi)')".Trim()
     if ($r -match '^[aA]$') { Invoke-Native (Get-SysPath 'shutdown.exe') @('/a'); return }
     if ($r -notmatch '^\d+$') { return }
-    if (!(Ask "Repornesc calculatorul peste $r minute?")) { return }
-    Invoke-Native (Get-SysPath 'shutdown.exe') @('/r', '/t', "$([int]$r * 60)", '/c', "Calculatorul va reporni in $r minute (mentenanta IT). Salvati documentele deschise.")
+    if (!(Ask "Confirmati repornirea calculatorului peste $r min?")) { return }
+    Invoke-Native (Get-SysPath 'shutdown.exe') @('/r', '/t', "$([int]$r * 60)", '/c', "Calculatorul va reporni peste $r min pentru lucrari de mentenanta IT. Salvati documentele deschise.")
 }
 function Invoke-Maint {
-    $m = @('Informatii sistem', 'Servicii automate oprite (pornire)', 'Erori din jurnalele de evenimente', 'SFC /scannow - verificare fisiere sistem (dureaza)',
-           'DISM RestoreHealth - reparare imagine Windows (dureaza)', 'DISM - curatare componente WinSxS', 'Verificare disc (chkdsk)', 'Optimizare discuri (defrag / TRIM)',
-           'Retea: golire cache DNS (+ resetare Winsock/TCP-IP)', 'Imprimare: repornire spooler + golire coada', 'Windows Update: resetare componente',
-           'Politici de grup: gpupdate /force', 'Sincronizare ora (w32tm)', 'Repornire programata / anulare')
+    $m = @('Informatii sistem', 'Servicii automate oprite (listare si pornire)', 'Erori din jurnalele de evenimente', 'SFC /scannow - verificarea fisierelor de sistem (durata mare)',
+           'DISM RestoreHealth - repararea imaginii Windows (durata mare)', 'DISM - curatarea componentelor WinSxS', 'Verificarea discului (chkdsk)', 'Optimizarea discurilor (defrag / TRIM)',
+           'Retea: golirea cache-ului DNS (optional, resetare Winsock/TCP-IP)', 'Imprimare: repornirea serviciului si golirea cozii', 'Windows Update: resetarea componentelor',
+           'Politici de grup: actualizare (gpupdate /force)', 'Sincronizarea orei (w32tm)', 'Repornire programata / anulare')
     while ($true) {
         Write-Host "`n--- MENTENANTA ---" -ForegroundColor Cyan
         for ($i = 0; $i -lt $m.Count; $i++) { Write-Host ("{0,3} - {1}" -f ($i + 1), $m[$i]) }
@@ -825,21 +864,21 @@ function Invoke-Maint {
                 '5' { Invoke-Native (Get-SysPath 'dism.exe') @('/Online', '/Cleanup-Image', '/RestoreHealth') }
                 '6' {
                     $a = @('/Online', '/Cleanup-Image', '/StartComponentCleanup')
-                    if (Ask 'Adaug /ResetBase? (elibereaza mai mult, dar actualizarile instalate nu mai pot fi dezinstalate)') { $a += '/ResetBase' }
+                    if (Ask 'Utilizati /ResetBase? (elibereaza mai mult spatiu, dar actualizarile instalate nu mai pot fi dezinstalate)') { $a += '/ResetBase' }
                     Invoke-Native (Get-SysPath 'dism.exe') $a
                 }
                 '7' { Invoke-Chk }
                 '8' {
                     if (Test-Win8) { Invoke-Native (Get-SysPath 'defrag.exe') @('/C', '/O', '/U') }
-                    elseif (Ask 'Windows 7: defrag nu stie de SSD. Continui doar daca discurile sunt HDD?') { Invoke-Native (Get-SysPath 'defrag.exe') @('/C', '/U') }
+                    elseif (Ask 'Pe Windows 7, defragmentarea nu recunoaste unitatile SSD. Confirmati ca toate discurile sunt HDD?') { Invoke-Native (Get-SysPath 'defrag.exe') @('/C', '/U') }
                 }
                 '9' { Reset-Net }
                 '10' { Reset-Spooler }
                 '11' { Reset-WU }
                 '12' { Invoke-Native (Get-SysPath 'gpupdate.exe') $(if ($IsSys) { @('/force', '/target:computer') } else { @('/force') }) }
-                '13' { try { Start-Service -Name w32time -ErrorAction Stop } catch { }; Invoke-Native (Get-SysPath 'w32tm.exe') @('/resync'); Write-Host "  Ora curenta: $(Get-Date -Format 'dd.MM.yyyy HH:mm:ss')" }
+                '13' { try { Start-Service -Name w32time -ErrorAction Stop } catch { }; Invoke-Native (Get-SysPath 'w32tm.exe') @('/resync'); Write-Host "  Ora sistemului: $(Get-Date -Format 'dd.MM.yyyy HH:mm:ss')" }
                 '14' { Invoke-Reboot }
-                default { Write-Host 'Optiune invalida.' -ForegroundColor Yellow }
+                default { Write-Host 'Optiune invalida. Selectati un numar din meniu.' -ForegroundColor Yellow }
             }
         }
         catch { Write-Host "[EROARE] $($_.Exception.Message)" -ForegroundColor Red }
@@ -847,13 +886,13 @@ function Invoke-Maint {
 }
 
 # ================= 7. WINDOWS UPDATE (API Windows Update Agent, merge si sub SYSTEM) =================
-$WURes = @{ 0 = 'neinceput'; 1 = 'in curs'; 2 = 'OK'; 3 = 'OK cu erori'; 4 = 'ESUAT'; 5 = 'anulat' }
+$WURes = @{ 0 = 'Neinceput'; 1 = 'In curs'; 2 = 'Reusit'; 3 = 'Finalizat cu erori'; 4 = 'Esuat'; 5 = 'Anulat' }
 $WUPhase = @{ 1 = 'pregatire'; 2 = 'descarcare'; 3 = 'verificare' }
 $WUErr = @{
-    '8024402C' = 'fara conexiune la serverul de actualizari (retea/proxy/WSUS)'; '80244022' = 'serverul de actualizari e indisponibil'; '8024401C' = 'timeout la conectare'
-    '80072EE2' = 'timeout retea'; '80072EFD' = 'nu se poate conecta la server'; '80070422' = 'serviciul Windows Update e dezactivat'; '8024001E' = 'serviciul se opreste/reporneste'
-    '80240016' = 'alt proces instaleaza actualizari acum'; '8024002E' = 'accesul la Windows Update e blocat prin politica'; '80240438' = 'Windows Update blocat (politica/retea)'
-    '80070005' = 'acces refuzat'; '80240022' = 'toate actualizarile au esuat'; '8024200D' = 'actualizarea trebuie descarcata din nou'; '80070BC9' = 'necesita repornire inainte'
+    '8024402C' = 'fara conexiune la serverul de actualizari (retea/proxy/WSUS)'; '80244022' = 'serverul de actualizari este indisponibil'; '8024401C' = 'timp de conectare depasit'
+    '80072EE2' = 'timp de raspuns al retelei depasit'; '80072EFD' = 'conectarea la server a esuat'; '80070422' = 'serviciul Windows Update este dezactivat'; '8024001E' = 'serviciul se opreste/reporneste'
+    '80240016' = 'alt proces instaleaza actualizari acum'; '8024002E' = 'accesul la Windows Update este blocat prin politica'; '80240438' = 'Windows Update blocat (politica/retea)'
+    '80070005' = 'acces refuzat'; '80240022' = 'toate actualizarile au esuat'; '8024200D' = 'actualizarea trebuie descarcata din nou'; '80070BC9' = 'este necesara repornirea prealabila'
 }
 function Format-WUErr($er) {
     $ex = $er.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }
@@ -871,8 +910,8 @@ function Start-WUServices {
     foreach ($n in 'wuauserv', 'bits', 'cryptsvc') {
         $s = Get-WmiObject Win32_Service -Filter "Name='$n'"
         if (!$s) { continue }
-        if ($s.StartMode -eq 'Disabled') { Set-Service -Name $n -StartupType Manual; Write-Log "Serviciul $n era dezactivat - l-am setat pe Manual." }
-        if ($s.State -ne 'Running') { try { Start-Service -Name $n -ErrorAction Stop; Write-Log "Pornit serviciul: $n" } catch { Write-Log "[eroare] Nu am putut porni $n" } }
+        if ($s.StartMode -eq 'Disabled') { Set-Service -Name $n -StartupType Manual; Write-Log "Serviciul $n era dezactivat; tipul de pornire a fost setat la Manual." }
+        if ($s.State -ne 'Running') { try { Start-Service -Name $n -ErrorAction Stop; Write-Log "Serviciu pornit: $n" } catch { Write-Log "[eroare] Serviciul nu a putut fi pornit: $n" } }
     }
 }
 # obiect callback pentru BeginDownload/BeginInstall (necesar pentru progres); fara el se lucreaza sincron, actualizare cu actualizare
@@ -935,7 +974,7 @@ function Invoke-WUJob($o, $coll, $k) {
             if ($k -eq 'I') { $st.Reboot = [bool]$r.RebootRequired }
             return $st
         }
-        catch { Write-Host "  [!] Modul cu progres nu e disponibil ($(Format-WUErr $_)) - continui actualizare cu actualizare." -ForegroundColor DarkGray; $st = New-Obj @{ Ok = 0; Fail = 0; Reboot = $false } }
+        catch { Write-Host "  [ATENTIE] Afisarea progresului nu este disponibila ($(Format-WUErr $_)); actualizarile se proceseaza individual." -ForegroundColor DarkGray; $st = New-Obj @{ Ok = 0; Fail = 0; Reboot = $false } }
     }
     for ($i = 0; $i -lt $coll.Count; $i++) {
         $u = $coll.Item($i); $one = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$one.Add($u)
@@ -959,41 +998,41 @@ function Search-WU($q, $src) {
             $sm = New-Object -ComObject Microsoft.Update.ServiceManager; $sm.ClientApplicationID = 'ManagerPC'
             [void]$sm.AddService2('7971f918-a847-4430-9279-4a52d1efe18d', 7, ''); $se.ServerSelection = 3; $se.ServiceID = '7971f918-a847-4430-9279-4a52d1efe18d'
         }
-        catch { Write-Host "  [!] Nu am putut activa Microsoft Update: $(Format-WUErr $_). Folosesc sursa implicita." -ForegroundColor Yellow }
+        catch { Write-Host "  [ATENTIE] Microsoft Update nu a putut fi activat: $(Format-WUErr $_). Se utilizeaza sursa implicita." -ForegroundColor Yellow }
     }
-    Write-Host 'Caut actualizari... (poate dura cateva minute)' -ForegroundColor Cyan
+    Write-Host 'Se cauta actualizari (operatiunea poate dura cateva minute)...' -ForegroundColor Cyan
     $res = $se.Search($q)
     New-Obj @{ Ses = $ses; U = @(for ($i = 0; $i -lt $res.Updates.Count; $i++) { $res.Updates.Item($i) }) }
 }
 function Show-WUList($up) {
     $cw = 60; try { $cw = [math]::Max(30, $Host.UI.RawUI.WindowSize.Width - 58) } catch { }
     $f = "{0,3} {1,-14} {2,10} {3,-24} {4}"
-    Write-Host ($f -f '#', 'KB', 'Marime', 'Categorie', 'Titlu') -ForegroundColor White
+    Write-Host ($f -f '#', 'KB', 'Dimensiune', 'Categorie', 'Titlu') -ForegroundColor White
     for ($i = 0; $i -lt $up.Count; $i++) {
         $u = $up[$i]
         Write-Host ($f -f ($i + 1), (Cut (Get-KB $u) 14), (Format-Size $u.MaxDownloadSize), (Cut (Get-WUCat $u) 24), (Cut $u.Title $cw)) -ForegroundColor $(if ("$($u.MsrcSeverity)" -eq 'Critical') { 'Yellow' } else { 'Gray' })
     }
     $tot = [decimal]0; foreach ($u in $up) { $tot += $u.MaxDownloadSize }
-    Write-Host ("`nTotal: {0} actualizari, maxim {1} de descarcat. Galben = critice." -f $up.Count, (Format-Size $tot)) -ForegroundColor DarkGray
+    Write-Host ("`nTotal: {0} actualizari, maxim {1} de descarcat. Cu galben: actualizari critice." -f $up.Count, (Format-Size $tot)) -ForegroundColor DarkGray
 }
 function Invoke-WUInstall {
     Start-WUServices
     $pr = @(Get-PendingReboot)
     if ($pr) {
-        Write-Host "[!] Exista actualizari instalate care asteapta repornirea ($($pr -join ', ')). Unele actualizari noi se instaleaza abia dupa repornire." -ForegroundColor Yellow
-        if (!(Ask 'Continui cautarea?')) { return }
+        Write-Host "[ATENTIE] Exista modificari in asteptarea repornirii ($($pr -join ', ')). Unele actualizari se pot instala doar dupa repornire." -ForegroundColor Yellow
+        if (!(Ask 'Continuati cautarea?')) { return }
     }
     $ws = Get-WsusServer
     Write-Host " Sursa:  1 - $(if ($ws) { "WSUS ($ws)" } else { 'Windows Update' }) [implicit]   2 - Windows Update online$(if ($ws) { ' (ocoleste WSUS)' })   3 - Microsoft Update (si Office, alte produse MS)"
     $src = "$(Read-Host 'Sursa (Enter = 1)')".Trim()
-    $q = "IsInstalled=0 and IsHidden=0$(if (!(Ask 'Includ si driverele?')) { " and Type='Software'" })"
-    try { $s = Search-WU $q $src } catch { Write-Host "  [EROARE] Cautarea a esuat: $(Format-WUErr $_)" -ForegroundColor Red; return }
+    $q = "IsInstalled=0 and IsHidden=0$(if (!(Ask 'Includeti driverele?')) { " and Type='Software'" })"
+    try { $s = Search-WU $q $src } catch { Write-Host "  [EROARE] Cautarea actualizarilor a esuat: $(Format-WUErr $_)" -ForegroundColor Red; return }
     $up = $s.U
-    if (!$up.Count) { Write-Host '[OK] Sistemul este la zi - nu exista actualizari disponibile.' -ForegroundColor Green; return }
+    if (!$up.Count) { Write-Host '[OK] Sistemul este actualizat; nu exista actualizari disponibile.' -ForegroundColor Green; return }
     Show-WUList $up
-    $t = "$(Read-Host 'Numere de instalat (ex: 1,3 | 2-5 | A = toate; H 2,4 = ascunde; Enter = inapoi)')".Trim()
+    $t = "$(Read-Host 'Actualizari de instalat (ex.: 1,3 | 2-5 | A = toate; H 2,4 = ascunde; Enter = inapoi)')".Trim()
     if ($t -match '^[hH]\s*(.+)$') {
-        foreach ($n in @(Get-Sel $Matches[1] $up.Count)) { try { $up[$n - 1].IsHidden = $true; Write-Host "  [OK] Ascunsa: $(Get-KB $up[$n - 1])" -ForegroundColor Green } catch { Write-Host "  [EROARE] $(Format-WUErr $_)" -ForegroundColor Red } }
+        foreach ($n in @(Get-Sel $Matches[1] $up.Count)) { try { $up[$n - 1].IsHidden = $true; Write-Host "  [OK] Actualizare ascunsa: $(Get-KB $up[$n - 1])" -ForegroundColor Green } catch { Write-Host "  [EROARE] $(Format-WUErr $_)" -ForegroundColor Red } }
         return
     }
     $idx = @(if ($t -match '^[aA]$') { 1..$up.Count } else { Get-Sel $t $up.Count })
@@ -1003,23 +1042,23 @@ function Invoke-WUInstall {
     $dl = New-Object -ComObject Microsoft.Update.UpdateColl
     for ($i = 0; $i -lt $sel.Count; $i++) { if (!$sel.Item($i).IsDownloaded) { [void]$dl.Add($sel.Item($i)) } }
     if ($dl.Count) {
-        Write-Host "`nDescarc $($dl.Count) actualizari..." -ForegroundColor Cyan
+        Write-Host "`nSe descarca $($dl.Count) actualizari..." -ForegroundColor Cyan
         $d = $s.Ses.CreateUpdateDownloader(); $d.Updates = $dl; try { $d.Priority = 3 } catch { }
         [void](Invoke-WUJob $d $dl 'D')
     }
     $ins = New-Object -ComObject Microsoft.Update.UpdateColl
-    for ($i = 0; $i -lt $sel.Count; $i++) { $u = $sel.Item($i); if ($u.IsDownloaded) { [void]$ins.Add($u) } else { Write-Host "  [!] Nedescarcata, o sar: $(Get-KB $u) $(Cut $u.Title 60)" -ForegroundColor Yellow } }
-    if (!$ins.Count) { Write-Host '[!] Nu am ce instala.' -ForegroundColor Yellow; return }
+    for ($i = 0; $i -lt $sel.Count; $i++) { $u = $sel.Item($i); if ($u.IsDownloaded) { [void]$ins.Add($u) } else { Write-Host "  [ATENTIE] Descarcare nereusita, actualizare omisa: $(Get-KB $u) $(Cut $u.Title 60)" -ForegroundColor Yellow } }
+    if (!$ins.Count) { Write-Host '[ATENTIE] Nu exista actualizari pregatite pentru instalare.' -ForegroundColor Yellow; return }
     $in = $s.Ses.CreateUpdateInstaller()
-    if ($in.IsBusy) { Write-Host '[!] Alt proces instaleaza actualizari acum. Reincercati mai tarziu.' -ForegroundColor Yellow; return }
+    if ($in.IsBusy) { Write-Host '[ATENTIE] Un alt proces instaleaza actualizari. Reincercati mai tarziu.' -ForegroundColor Yellow; return }
     $in.Updates = $ins; $in.AllowSourcePrompts = $false; try { $in.ForceQuiet = $true } catch { }
-    Write-Host "`nInstalez $($ins.Count) actualizari (nu inchideti consola)..." -ForegroundColor Cyan
+    Write-Host "`nSe instaleaza $($ins.Count) actualizari (nu inchideti consola)..." -ForegroundColor Cyan
     $r = Invoke-WUJob $in $ins 'I'
     Write-Host ("`nRezultat: {0} instalate, {1} esuate." -f $r.Ok, $r.Fail) -ForegroundColor $(if ($r.Fail) { 'Yellow' } else { 'Green' })
     if ($r.Reboot -or @(Get-PendingReboot).Count) {
-        Write-Host '[!] Este necesara repornirea pentru finalizarea actualizarilor.' -ForegroundColor Yellow
-        if (Ask 'Repornesc acum? (utilizatorul primeste avertizare cu 1 minut inainte)') { Invoke-Native (Get-SysPath 'shutdown.exe') @('/r', '/t', '60', '/c', 'Calculatorul reporneste in 1 minut pentru finalizarea actualizarilor Windows. Salvati documentele.') }
-        else { Write-Host '  Repornirea se poate programa din Mentenanta -> 14.' -ForegroundColor DarkGray }
+        Write-Host '[ATENTIE] Este necesara repornirea pentru finalizarea actualizarilor.' -ForegroundColor Yellow
+        if (Ask 'Reporniti acum? (utilizatorul este avertizat cu 1 minut inainte)') { Invoke-Native (Get-SysPath 'shutdown.exe') @('/r', '/t', '60', '/c', 'Calculatorul va reporni peste 1 minut pentru finalizarea actualizarilor Windows. Salvati documentele.') }
+        else { Write-Host '  Repornirea se poate programa din Mentenanta, optiunea 14.' -ForegroundColor DarkGray }
     }
 }
 function Invoke-WUHidden {
@@ -1027,15 +1066,15 @@ function Invoke-WUHidden {
     try { $s = Search-WU 'IsInstalled=0 and IsHidden=1' '' } catch { Write-Host "  [EROARE] $(Format-WUErr $_)" -ForegroundColor Red; return }
     if (!$s.U.Count) { Write-Host 'Nu exista actualizari ascunse.' -ForegroundColor Yellow; return }
     Show-WUList $s.U
-    foreach ($n in @(Get-Sel (Read-Host 'Numere de reafisat (Enter = inapoi)') $s.U.Count)) {
-        try { $s.U[$n - 1].IsHidden = $false; Write-Host "  [OK] Reafisata: $(Get-KB $s.U[$n - 1])" -ForegroundColor Green } catch { Write-Host "  [EROARE] $(Format-WUErr $_)" -ForegroundColor Red }
+    foreach ($n in @(Get-Sel (Read-Host 'Actualizari de reafisat (Enter = inapoi)') $s.U.Count)) {
+        try { $s.U[$n - 1].IsHidden = $false; Write-Host "  [OK] Actualizare reafisata: $(Get-KB $s.U[$n - 1])" -ForegroundColor Green } catch { Write-Host "  [EROARE] $(Format-WUErr $_)" -ForegroundColor Red }
     }
 }
 function Show-WUHistory {
     $se = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
     $n = $se.GetTotalHistoryCount()
     if (!$n) { Write-Host 'Istoricul de actualizari este gol.' -ForegroundColor Yellow; return }
-    $def = Ask 'Ascund actualizarile de definitii (Defender / Security Intelligence)?'
+    $def = Ask 'Excludeti actualizarile de definitii (Defender / Security Intelligence)?'
     $h = $se.QueryHistory(0, [math]::Min($n, 300))
     $L = @(for ($i = 0; $i -lt $h.Count; $i++) {
         $e = $h.Item($i)
@@ -1044,7 +1083,7 @@ function Show-WUHistory {
     })
     $L = @($L | Select-Object -First 40)
     $f = "{0,-16} {1,-12} {2,-12} {3}"
-    Write-Host ($f -f 'Data', 'Operatie', 'Rezultat', 'Titlu') -ForegroundColor White
+    Write-Host ($f -f 'Data', 'Operatiune', 'Rezultat', 'Titlu') -ForegroundColor White
     foreach ($e in $L) {
         $c = [int]$e.ResultCode
         $m = $f -f $e.Date.ToLocalTime().ToString('dd.MM.yyyy HH:mm'), $(if ($e.Operation -eq 2) { 'Dezinstalare' } else { 'Instalare' }), $WURes[$c], (Cut $e.Title 90)
@@ -1055,17 +1094,17 @@ function Show-WUHistory {
 function Invoke-WUUninstall {
     $hf = @(Get-WmiObject Win32_QuickFixEngineering | Sort-Object { try { [datetime]$_.InstalledOn } catch { [datetime]::MinValue } } -Descending | Select-Object -First 30)
     for ($i = 0; $i -lt $hf.Count; $i++) { Write-Host ("{0,3} {1,-12} {2,-22} {3}" -f ($i + 1), $hf[$i].HotFixID, (Cut $hf[$i].Description 22), $hf[$i].InstalledOn) }
-    $s = "$(Read-Host 'Numar din lista sau KB (ex: KB5034441; Enter = inapoi)')".Trim()
+    $s = "$(Read-Host 'Numar din lista sau cod KB (ex.: KB5034441; Enter = inapoi)')".Trim()
     $kb = $(if ($s -match '^\d{1,3}$' -and [int]$s -ge 1 -and [int]$s -le $hf.Count) { "$($hf[[int]$s - 1].HotFixID)" -replace '\D', '' } elseif ($s -match '^(?:KB)?(\d{6,8})$') { $Matches[1] })
     if (!$kb) { return }
-    if (!(Ask "Dezinstalez KB$($kb)?")) { return }
-    Write-Host 'Dezinstalez (poate dura cateva minute)...' -ForegroundColor Cyan
+    if (!(Ask "Confirmati dezinstalarea KB$($kb)?")) { return }
+    Write-Host 'Se dezinstaleaza (operatiunea poate dura cateva minute)...' -ForegroundColor Cyan
     Invoke-Native (Get-SysPath 'wusa.exe') @('/uninstall', "/kb:$kb", '/quiet', '/norestart')
     switch ($LASTEXITCODE) {
         0 { Write-Host '[OK] Actualizarea a fost dezinstalata.' -ForegroundColor Green }
-        3010 { Write-Host '[OK] Dezinstalata - necesita repornire.' -ForegroundColor Green }
-        2359303 { Write-Host '[!] Actualizarea nu este instalata.' -ForegroundColor Yellow }
-        default { Write-Host '[!] wusa nu a putut-o dezinstala. Actualizarile cumulative combinate cu SSU (Windows 10/11 recente) nu se pot elimina cu wusa - folositi DISM /Remove-Package.' -ForegroundColor Yellow }
+        3010 { Write-Host '[OK] Actualizarea a fost dezinstalata; este necesara repornirea.' -ForegroundColor Green }
+        2359303 { Write-Host '[ATENTIE] Actualizarea nu este instalata.' -ForegroundColor Yellow }
+        default { Write-Host '[ATENTIE] Actualizarea nu a putut fi dezinstalata cu wusa. Actualizarile cumulative combinate cu SSU (Windows 10/11 recente) se elimina cu DISM /Remove-Package.' -ForegroundColor Yellow }
     }
 }
 function Invoke-WU {
@@ -1076,28 +1115,48 @@ function Invoke-WU {
         Write-Host ("  {0} {1}, build {2}.{3}" -f $nt.ProductName, $(if ($nt.DisplayVersion) { $nt.DisplayVersion } else { $nt.ReleaseId }), $nt.CurrentBuild, $nt.UBR) -ForegroundColor DarkGray
         Write-Host "  Sursa actualizari: $(if ($ws) { "WSUS $ws" } else { 'Windows Update (Microsoft)' })" -ForegroundColor DarkGray
         Write-Host "  Repornire necesara: $(if ($pr) { "DA ($($pr -join ', '))" } else { 'nu' })" -ForegroundColor $(if ($pr) { 'Yellow' } else { 'DarkGray' })
-        Write-Host ' 1 - Cauta si instaleaza actualizari'
-        Write-Host ' 2 - Istoric actualizari'
+        Write-Host ' 1 - Cautare si instalare actualizari'
+        Write-Host ' 2 - Istoricul actualizarilor'
         Write-Host ' 3 - Actualizari ascunse (reafisare)'
-        Write-Host ' 4 - Dezinstalare actualizare (KB)'
-        Write-Host ' 5 - Resetare componente Windows Update (cand cautarea/instalarea da erori)'
+        Write-Host ' 4 - Dezinstalarea unei actualizari (KB)'
+        Write-Host ' 5 - Resetarea componentelor Windows Update (la erori de cautare sau instalare)'
         Write-Host ' 0 - Inapoi'
         $o = "$(Read-Host 'Optiune')".Trim()
         if (!$o -or $o -eq '0') { return }
-        try { switch ($o) { '1' { Invoke-WUInstall } '2' { Show-WUHistory } '3' { Invoke-WUHidden } '4' { Invoke-WUUninstall } '5' { Reset-WU } default { Write-Host 'Optiune invalida.' -ForegroundColor Yellow } } }
+        try { switch ($o) { '1' { Invoke-WUInstall } '2' { Show-WUHistory } '3' { Invoke-WUHidden } '4' { Invoke-WUUninstall } '5' { Reset-WU } default { Write-Host 'Optiune invalida. Selectati un numar din meniu.' -ForegroundColor Yellow } } }
         catch { Write-Host "[EROARE] $(Format-WUErr $_)" -ForegroundColor Red }
     }
 }
 
+# ================= MENIU PRINCIPAL =================
+$IsAdm = (New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (!$IsAdm) { Write-Host '[ATENTIE] Scriptul nu ruleaza cu drepturi de administrator; majoritatea operatiunilor vor esua.' -ForegroundColor Yellow }
+if ($env:PROCESSOR_ARCHITEW6432) { Write-Host '[ATENTIE] PowerShell ruleaza pe 32 de biti; unele date din registru pot lipsi. Utilizati versiunea pe 64 de biti.' -ForegroundColor Yellow }
+$Empty = 0   # raspunsuri goale consecutive: fara consola interactiva, Read-Host intoarce la nesfarsit text gol
+
 try {
     while ($true) {
-        Write-Host "`n=== MANAGER PC | $env:COMPUTERNAME | $(if ($IsSys) { 'SYSTEM' } else { $env:USERNAME }) ===" -ForegroundColor Cyan
-        Write-Host ' 1 - Autorun                2 - Aplicatii instalate         3 - Restaurare autorun'
-        Write-Host ' 4 - Extensii browsere      5 - Curatare (TEMP, cache)      6 - Mentenanta / utilitare'
-        Write-Host ' 7 - Windows Update         0 - Iesire'
+        $ln = '=' * 62
+        Write-Host "`n$ln" -ForegroundColor Cyan
+        Write-Host '  MANAGER PC - Administrare si mentenanta Windows' -ForegroundColor Cyan
+        Write-Host "  Calculator: $env:COMPUTERNAME | Cont: $(if ($IsSys) { 'SYSTEM' } else { $env:USERNAME })" -ForegroundColor DarkGray
+        Write-Host $ln -ForegroundColor Cyan
+        Write-Host '  1 - Programe la pornire (autorun)'
+        Write-Host '  2 - Aplicatii instalate'
+        Write-Host '  3 - Restaurarea elementelor de pornire'
+        Write-Host '  4 - Extensii de browser'
+        Write-Host '  5 - Curatare (fisiere temporare, cache)'
+        Write-Host '  6 - Mentenanta si diagnosticare'
+        Write-Host '  7 - Windows Update'
+        Write-Host '  0 - Iesire'
         $op = "$(Read-Host 'Optiune')".Trim()
         if ($op -eq '0') { break }
-        try { switch ($op) { '1' { Invoke-Autorun } '2' { Invoke-Apps } '3' { Invoke-Restore } '4' { Invoke-Browsers } '5' { Invoke-Clean } '6' { Invoke-Maint } '7' { Invoke-WU } default { Write-Host 'Optiune invalida.' -ForegroundColor Yellow } } }
+        if (!$op) {
+            if (++$Empty -ge 5) { Write-Host '[ATENTIE] Nu s-a primit nicio optiune. Rulati scriptul intr-o consola interactiva.' -ForegroundColor Yellow; break }
+            continue
+        }
+        $Empty = 0
+        try { switch ($op) { '1' { Invoke-Autorun } '2' { Invoke-Apps } '3' { Invoke-Restore } '4' { Invoke-Browsers } '5' { Invoke-Clean } '6' { Invoke-Maint } '7' { Invoke-WU } default { Write-Host 'Optiune invalida. Selectati un numar din meniu.' -ForegroundColor Yellow } } }
         catch { Write-Host "[EROARE] $($_.Exception.Message)" -ForegroundColor Red }
         finally { Dismount-Hives }
     }
