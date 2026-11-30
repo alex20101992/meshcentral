@@ -45,7 +45,7 @@ $d = "$env:ProgramFiles\ScripturiIT"; New-Item $d -ItemType Directory -Force | O
 ```
 
 ```powershell
-[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile "$d\${file}"
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile "$d\Manage-SavedCreds.ps1"
 ```
 
 Fără acces la internet, creați folderul cu prima comandă și încărcați fișierul în `C:\Program Files\ScripturiIT` din fila **Files**.
@@ -53,7 +53,7 @@ Fără acces la internet, creați folderul cu prima comandă și încărcați fi
 ### 2. Pornirea scriptului
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\${file}" -ListOnly -NoCheck
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramFiles\ScripturiIT\Manage-SavedCreds.ps1" -ListOnly -NoCheck
 ```
 
 Comanda doar listează elementele, fără verificări și fără modificări. Pentru selecția interactivă, eliminați `-ListOnly -NoCheck` și rulați scriptul din **Terminal**.
