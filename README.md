@@ -28,29 +28,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 
 ## <img src="docs/icons/folder.svg" width="24" height="24" alt="" align="center"> Cuprins
 
-<table>
-<tr><th></th><th>Script</th><th>Descriere și copiere rapidă</th></tr>
-<tr>
-<td align="center" valign="top"><img src="docs/icons/monitor.svg" width="24" height="24" alt="" align="center"></td>
-<td valign="top">
+| Script | Funcții | Utilizare | Acces |
+|---|---|---|---|
+| <img src="docs/icons/monitor.svg" width="24" height="24" alt="" align="center"> **Manager PC**<br>[`AutorunManager0.ps1`](AutorunManager0.ps1) | Programe la pornire, aplicații instalate, extensii de browser, curățare, mentenanță, Windows Update | Optimizarea, depanarea și întreținerea calculatoarelor | [Copiere rapidă](#cmd-manager)<br>[Documentație](docs/AutorunManager0.md) |
+| <img src="docs/icons/key.svg" width="24" height="24" alt="" align="center"> **Conexiuni de rețea salvate**<br>[`Manage-SavedCreds.ps1`](Manage-SavedCreds.ps1) | Inventariază, verifică și elimină credențiale, unități mapate, sesiuni SMB, imprimante și comenzi rapide de rețea, fără citirea parolelor | Eliminarea conexiunilor învechite, a erorilor de autentificare și a blocărilor de cont | [Copiere rapidă](#cmd-conexiuni)<br>[Documentație](docs/Manage-SavedCreds.md) |
 
-**Manager PC**<br>
-[`AutorunManager0.ps1`](AutorunManager0.ps1)
+Pentru copiere, folosiți butonul din dreapta fiecărei comenzi.
 
-[Documentație](docs/AutorunManager0.md)
+<a id="cmd-manager"></a>
 
-</td>
-<td valign="top">
-
-**Funcții:** programe la pornire, aplicații instalate, extensii de browser, curățare, mentenanță, Windows Update.
-
-**Utilizare:** optimizarea, depanarea și întreținerea calculatoarelor.
-
-</td>
-</tr>
-<tr>
-<td align="center" valign="top"><img src="docs/icons/terminal.svg" width="24" height="24" alt="" align="center"></td>
-<td colspan="2">
+### <img src="docs/icons/monitor.svg" width="24" height="24" alt="" align="center"> Manager PC
 
 URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1>
 
@@ -60,29 +47,9 @@ URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Au
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/AutorunManager0.ps1' -OutFile 'C:\Program Files\ScripturiIT\AutorunManager0.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\AutorunManager0.ps1'"
 ```
 
-</td>
-</tr>
-<tr>
-<td align="center" valign="top"><img src="docs/icons/key.svg" width="24" height="24" alt="" align="center"></td>
-<td valign="top">
+<a id="cmd-conexiuni"></a>
 
-**Conexiuni de rețea salvate**<br>
-[`Manage-SavedCreds.ps1`](Manage-SavedCreds.ps1)
-
-[Documentație](docs/Manage-SavedCreds.md)
-
-</td>
-<td valign="top">
-
-**Funcții:** inventariază, verifică și elimină credențiale, unități mapate, sesiuni SMB, imprimante și comenzi rapide de rețea. Parolele nu sunt citite.
-
-**Utilizare:** eliminarea conexiunilor învechite, a erorilor de autentificare și a blocărilor de cont.
-
-</td>
-</tr>
-<tr>
-<td align="center" valign="top"><img src="docs/icons/terminal.svg" width="24" height="24" alt="" align="center"></td>
-<td colspan="2">
+### <img src="docs/icons/key.svg" width="24" height="24" alt="" align="center"> Conexiuni de rețea salvate
 
 URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1>
 
@@ -97,10 +64,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-SavedCreds.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-SavedCreds.ps1'"
 ```
-
-</td>
-</tr>
-</table>
 
 ## <img src="docs/icons/platform.svg" width="24" height="24" alt="" align="center"> Platforme utilizate
 
