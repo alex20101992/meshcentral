@@ -88,10 +88,28 @@ function Test-Admin {
     (New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# AnyDesk poate avea valori diferite in ProductVersion (9.8) si FileVersion (9.8.4): se alege cea mai mare
+function Select-Version([string[]]$Texts) {
+    @($Texts | Where-Object { $_ -match '[0-9]+([.][0-9]+){1,3}' } | ForEach-Object { if ($_ -match '[0-9]+([.][0-9]+){1,3}') { ConvertTo-Version $Matches[0] } } | Sort-Object -Descending)[0]
+}
+
 function Get-FileVer([string]$File) {
     if (-not (Test-Path -LiteralPath $File)) { return $null }
     $i = (Get-Item -LiteralPath $File).VersionInfo
-    foreach ($t in "$($i.ProductVersion)", "$($i.FileVersion)") { if ($t -match '\d+(\.\d+){1,3}') { return ConvertTo-Version $Matches[0] } }
+    Select-Version @("$($i.ProductVersion)", "$($i.FileVersion)", "$($i.FileMajorPart).$($i.FileMinorPart).$($i.FileBuildPart).$($i.FilePrivatePart)")
+}
+
+# o versiune fara numar de compilare (9.8) se compara cu cea anuntata (9.8.4) doar dupa primele doua numere
+function Test-AtLeast($Version, [version]$Minimum) {
+    if (-not $Version) { return $false }
+    if ($Version -ge $Minimum) { return $true }
+    [bool]($Version.Build -eq 0 -and $Version.Revision -eq 0 -and $Version.Major -eq $Minimum.Major -and $Version.Minor -eq $Minimum.Minor)
+}
+
+# versiunea inregistrata la instalare, de exemplu "ad 9.8.4"
+function Get-RegVersion {
+    Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AnyDesk', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\AnyDesk' -ErrorAction SilentlyContinue |
+        ForEach-Object { "$($_.DisplayVersion)" }
 }
 
 function Get-StandardDirs {
@@ -101,7 +119,10 @@ function Get-StandardDirs {
 function Get-Installations {
     foreach ($d in @(Get-StandardDirs)) {
         $v = Get-FileVer (Join-Path $d 'AnyDesk.exe')
-        if ($v) { New-Object PSObject -Property @{ Dir = $d; Version = $v } }
+        if (-not $v) { continue }
+        # registrul completeaza versiunea numai daca se refera la aceeasi versiune principala
+        foreach ($x in @(Get-RegVersion)) { $rv = Select-Version @($x); if ($rv -and $rv -gt $v -and $rv.Major -eq $v.Major -and $rv.Minor -eq $v.Minor) { $v = $rv } }
+        New-Object PSObject -Property @{ Dir = $d; Version = $v }
     }
 }
 
@@ -142,7 +163,7 @@ function Assert-Package([string]$File, [version]$Minimum) {
     if ("$($s.Status)" -ne 'Valid') { throw "Semnatura digitala a pachetului nu este valida ($($s.Status))." }
     if ($s.SignerCertificate.Subject -notmatch '(^|, )O="?AnyDesk Software GmbH"?(,|$)') { throw "Pachetul este semnat de o entitate neasteptata: $($s.SignerCertificate.Subject)" }
     $v = Get-FileVer $File
-    if (-not $v -or $v -lt $Minimum) { throw "Pachetul descarcat contine o versiune mai veche decat cea anuntata ($(if ($v) { Format-Ver $v } else { 'necunoscuta' }))." }
+    if (-not (Test-AtLeast $v $Minimum)) { throw "Pachetul descarcat contine o versiune mai veche decat cea anuntata ($(if ($v) { Format-Ver $v } else { 'necunoscuta' }))." }
 }
 
 # instalatorul poate continua in fundal dupa inchiderea procesului principal
@@ -150,7 +171,7 @@ function Wait-Installed([string]$File, [version]$Minimum) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     do {
         $v = Get-FileVer $File
-        if ($v -and $v -ge $Minimum) { return $v }
+        if (Test-AtLeast $v $Minimum) { return $v }
         Start-Sleep -Seconds 3
     } while ($sw.Elapsed.TotalSeconds -lt 120)
     $v
@@ -170,7 +191,11 @@ function Invoke-Main {
     $latest = ConvertTo-Version $text
     Write-Info "Ultima versiune pentru Windows: $text"
     $cur = $(if ($inst.Count) { @($inst | Sort-Object Version)[0] })
-    if ($cur -and $cur.Version -ge $latest) { Write-Good 'AnyDesk este deja actualizat.'; return 0 }
+    if ($cur -and (Test-AtLeast $cur.Version $latest)) {
+        Write-Good 'AnyDesk este deja actualizat.'
+        if ($cur.Version -lt $latest) { Write-Warn "Versiunea completa nu poate fi citita (se vede $(Format-Ver $cur.Version)); comparatia s-a facut dupa primele doua numere." }
+        return 0
+    }
     if ($CheckOnly) { Write-Warn $(if ($cur) { 'Este disponibila o actualizare.' } else { 'AnyDesk poate fi instalat.' }); return 10 }
 
     if (-not (Test-Admin)) { throw 'Sunt necesare drepturi de administrator sau SYSTEM.' }
@@ -198,10 +223,10 @@ function Invoke-Main {
         $opt = "--install `"$dir`" --start-with-win --silent" + $(if (-not $cur) { ' --create-shortcuts' })
         $rc = Invoke-Hidden $file $opt
         $now = Wait-Installed (Join-Path $dir 'AnyDesk.exe') $latest
-        if (-not $now -or $now -lt $latest) { throw "Instalarea nu a fost confirmata (cod de iesire: $rc; versiune gasita: $(if ($now) { Format-Ver $now } else { 'niciuna' }))." }
+        if (-not (Test-AtLeast $now $latest)) { throw "Instalarea nu a fost confirmata (cod de iesire: $rc; versiune gasita: $(if ($now) { Format-Ver $now } else { 'niciuna' }))." }
         $svc = Get-Service -Name 'AnyDesk' -ErrorAction SilentlyContinue
         if (-not $svc -or "$($svc.Status)" -ne 'Running') { Write-Warn 'Serviciul AnyDesk nu ruleaza; verificati accesul la distanta.' }
-        Write-Good "AnyDesk $(Format-Ver $now) este instalat."
+        Write-Good "AnyDesk $(Format-Ver $now) este instalat (versiune anuntata: $text)."
         return 0
     }
     finally { Remove-Item -LiteralPath $run -Recurse -Force -ErrorAction SilentlyContinue }
