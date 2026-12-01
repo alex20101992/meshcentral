@@ -38,7 +38,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointMan
 |---|---|---|---|
 | **A. Instalare și actualizare software** | 1. Automată, fără confirmare<br>2. Cu versiunea curentă și confirmare | 1. Grup de calculatoare, prin **Run Commands**<br>2. Un calculator, prin **Terminal** | [Windows și drivere](#cmd-windows), [WinRAR](#cmd-winrar), [Google Chrome](#cmd-chrome), [7-Zip](#cmd-7zip), [Notepad++](#cmd-notepad), [Firefox](#cmd-firefox), [AnyDesk](#cmd-anydesk) |
 | **B. Administrare interactivă** | Una singură, cu meniu sau selecție | Un calculator, prin **Terminal** | [Manager PC](#cmd-manager), [Conexiuni de rețea salvate](#cmd-conexiuni), [Administrare imprimante](#cmd-imprimante) |
-| **C. Diagnosticare și investigare** | Una singură, cu raport | Un calculator, prin **Terminal** | [Autentificări eșuate](#cmd-logon) |
+| **C. Diagnosticare, testare și investigare** | Una singură, cu rezultat afișat | Un calculator, prin **Terminal** | [Autentificări eșuate](#cmd-logon), [Test acces imprimantă](#cmd-test-imprimanta) |
 
 ## <img src="docs/icons/refresh.svg" width="24" height="24" alt="" align="center"> A. Instalare și actualizare software
 
@@ -227,10 +227,10 @@ URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Ma
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Manage-Printers.ps1' -OutFile 'C:\Program Files\ScripturiIT\Manage-Printers.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Manage-Printers.ps1'"
 ```
 
-## <img src="docs/icons/search.svg" width="24" height="24" alt="" align="center"> C. Diagnosticare și investigare
+## <img src="docs/icons/search.svg" width="24" height="24" alt="" align="center"> C. Diagnosticare, testare și investigare
 
 > [!NOTE]
-> Porniți scriptul pe calculatorul sursă din alertă. Raportul conține date sensibile; nu îl publicați.
+> Porniți scriptul pe calculatorul investigat. Rezultatele conțin date sensibile; nu le publicați.
 
 <a id="cmd-logon"></a>
 
@@ -242,6 +242,18 @@ URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/In
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Investigare-LogonEsuat.ps1' -OutFile 'C:\Program Files\ScripturiIT\Investigare-LogonEsuat.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Investigare-LogonEsuat.ps1'"
+```
+
+<a id="cmd-test-imprimanta"></a>
+
+### <img src="docs/icons/printer-check.svg" width="24" height="24" alt="" align="center"> Test acces imprimantă
+
+Solicită calculatorul cu imprimanta partajată, apoi verifică accesul utilizatorului conectat, fără fereastră pe ecranul acestuia. [Documentație](docs/Test-AccesImprimanta.md)
+
+URL complet: <https://raw.githubusercontent.com/alex20101992/meshcentral/main/Test-AccesImprimanta.ps1>
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; md 'C:\Program Files\ScripturiIT' -Force | Out-Null; try { iwr -UseBasicParsing 'https://raw.githubusercontent.com/alex20101992/meshcentral/main/Test-AccesImprimanta.ps1' -OutFile 'C:\Program Files\ScripturiIT\Test-AccesImprimanta.ps1' -ErrorAction Stop } catch { Write-Host 'EROARE: descarcarea a esuat.'; exit 1 }; & 'C:\Program Files\ScripturiIT\Test-AccesImprimanta.ps1'"
 ```
 
 ## <img src="docs/icons/platform.svg" width="24" height="24" alt="" align="center"> Platforme utilizate
